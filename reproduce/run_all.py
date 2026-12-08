@@ -2,7 +2,12 @@ import argparse
 import json
 from pathlib import Path
 
+import matplotlib
+import matplotlib.pyplot as plt
 import pandas as pd
+
+matplotlib.use("Agg")
+matplotlib.rcParams["svg.hashsalt"] = "thesis"
 
 from thesis import banglamath, data, figures, rq1, rq2, rq3
 
@@ -63,8 +68,9 @@ def main():
         (args.out / "figures").mkdir(exist_ok=True)
         for name, build in figures.ALL.items():
             figure = build()
-            figure.savefig(args.out / "figures" / f"{name}.png", dpi=160, bbox_inches="tight")
-            figure.savefig(args.out / "figures" / f"{name}.svg", bbox_inches="tight")
+            figure.savefig(args.out / "figures" / f"{name}.png", dpi=160, bbox_inches="tight", metadata={"Software": None})
+            figure.savefig(args.out / "figures" / f"{name}.svg", bbox_inches="tight", metadata={"Date": None})
+            plt.close(figure)
     print(f"wrote {len(tables)} tables to {args.out}")
 
 

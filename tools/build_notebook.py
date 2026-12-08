@@ -39,7 +39,7 @@ from thesis.stats import ci_text, p_text
 
 pd.set_option("display.max_columns", 40)
 pd.set_option("display.width", 200)
-print(f"{data.verify()} data files verified against manifest.json in {data.data_dir()}")
+print(f"{data.verify()} data files verified against manifest.json")
 """),
     md("""
 ## RQ1: Does translating a modest/low resource language like Bengali into English during inference improve quality of output or reasoning?

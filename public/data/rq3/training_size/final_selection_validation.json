@@ -1,0 +1,16 @@
+{
+  "gemma4-12b": {
+    "method": "random_forest",
+    "arm": "existing_artifacts",
+    "fraction": 100,
+    "validation_accuracy": 63.18493150684932,
+    "seed_policy": "All prescribed subset seeds reported; no best-seed selection"
+  },
+  "qwen3-8b": {
+    "method": "random_forest",
+    "arm": "model_signals",
+    "fraction": 75,
+    "validation_accuracy": 56.71375570776255,
+    "seed_policy": "All prescribed subset seeds reported; no best-seed selection"
+  }
+}

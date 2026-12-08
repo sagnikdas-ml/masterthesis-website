@@ -1,0 +1,30 @@
+{
+  "gemma4-12b/pareto_tree": {
+    "cut": 0.5,
+    "validation_n": 1588,
+    "reference_correct": 1036,
+    "retrained_correct": 1038,
+    "selected": "Frozen reference"
+  },
+  "gemma4-12b/random_forest": {
+    "cut": 0.6,
+    "validation_n": 1588,
+    "reference_correct": 1044,
+    "retrained_correct": 1052,
+    "selected": "Retrained on validated data"
+  },
+  "qwen3-8b/pareto_tree": {
+    "cut": 0.5,
+    "validation_n": 1588,
+    "reference_correct": 989,
+    "retrained_correct": 989,
+    "selected": "Frozen reference"
+  },
+  "qwen3-8b/random_forest": {
+    "cut": 0.5,
+    "validation_n": 1588,
+    "reference_correct": 990,
+    "retrained_correct": 987,
+    "selected": "Frozen reference"
+  }
+}

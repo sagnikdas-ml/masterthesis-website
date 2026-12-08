@@ -1,0 +1,9 @@
+{
+  "reviewer": "reviewer1",
+  "pool": "all script-eligible train items; not human-validated clean",
+  "eligible_items": 2095,
+  "excluded_truncation_items": 0,
+  "input_sha256": "9f4e588903eab0a6e3ed6507ce2f47053a9e8785e5776ca933223a1fe094ce9d",
+  "scope": "synthetic sensitivity, not natural prevalence or router improvement",
+  "gold": "original benchmark gold; measures retention of source-task correctness"
+}

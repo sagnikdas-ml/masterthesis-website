@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+node_modules/
+.wrangler/
+reproduce/data/
+reproduce/results/
+reproduce/pipeline/**/*.csv
+reproduce/pipeline/**/*.jsonl
+reproduce/pipeline/**/*.json
+reproduce/pipeline/**/*.joblib
+reproduce/pipeline/**/*.parquet
+reproduce/pipeline/**/COMPLETE

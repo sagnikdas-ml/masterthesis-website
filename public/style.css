@@ -29,3 +29,15 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .card span { display: block; color: var(--muted); font-size: .85rem; }
 .note { color: var(--muted); font-size: .9rem; }
 footer { padding: 2rem 1.25rem; color: var(--muted); font-size: .85rem; }
+.notebook { max-height: 85vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: .5rem 1.25rem 1.5rem; margin-top: 1rem; }
+.notebook .cell { margin: 1rem 0; }
+.notebook .text_cell_render h3 { font-size: 1.25rem; margin-top: 1.6rem; }
+.notebook .text_cell_render h4 { font-size: 1.05rem; margin-top: 1.2rem; }
+.notebook .text_cell_render h5 { font-size: .95rem; }
+.notebook .input_area { background: #f6f8fa; border: 1px solid var(--line); border-radius: 6px; }
+.notebook .input_area pre { margin: 0; padding: .7rem .9rem; background: transparent; color: var(--ink); font-size: .82rem; overflow-x: auto; }
+.notebook .output_area { padding: .4rem 0 0; overflow-x: auto; }
+.notebook .output_text pre { background: transparent; color: var(--ink); padding: .2rem 0; margin: 0; font-size: .82rem; white-space: pre; }
+.notebook .output_png img { max-width: 100%; height: auto; }
+.notebook table.dataframe { width: auto; font-size: .8rem; margin: .4rem 0; }
+.notebook table.dataframe th { position: static; }

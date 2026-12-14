@@ -4,7 +4,7 @@
 University of Technology Nuremberg, 2026.
 
 This package recomputes the tables, figures and statistics of Chapter 5 and Appendix A from the released experiment
-outputs, except the BanglaMATH accuracies (see below). It runs on a CPU in about a minute and does not call any language model.
+outputs, apart from the BanglaMATH accuracies (see below). It runs on a CPU in about a minute and does not call any language model.
 
 ## Quick start
 
@@ -47,8 +47,8 @@ Set `THESIS_DATA=/path/to/data` to use a data folder elsewhere.
 - Routers: hyperparameters, cut-offs and method choices are frozen on validation before the test split is scored once.
   The test split was inspected during earlier development, so all router test results are exploratory.
 
-## Not recomputed here
+## BanglaMATH accuracies
 
-- BanglaMATH DP / MTBP / oracle accuracies (Table 5.2): 50 problems were sampled per model, and the accuracies come from
-  the two annotators' judgments. These per-item labels are not part of the released experiment data. The released
-  survey supports the agreement columns of Table 5.2.
+- BanglaMATH DP / MTBP / oracle accuracies (Table 5.2): 50 problems were sampled per model; the accuracies are derived
+  from the released annotator judgments (better or tied = correct; oracle = assessable share), averaged over two
+  annotators. The released survey also supports the agreement columns of Table 5.2.

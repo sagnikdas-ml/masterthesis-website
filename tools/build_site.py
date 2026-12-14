@@ -31,12 +31,12 @@ FEATURES = {"conf_d": "DP confidence", "conf_m": "MTBP confidence", "o_agree_mt"
 CODE_EXCLUDE = {"data", "results", "__pycache__", ".ipynb_checkpoints"}
 TITLE = "Evaluating Machine Translation to English for Bengali NLP with Large Language Models"
 RQ = {
-    "rq1": "Does translating a low-resource language like Bengali into English during inference improve quality of "
-           "output or reasoning?",
-    "rq2": "How much do translation errors affect the quality of final output when the prompt is routed via Machine "
+    "rq1": "Does translating a low-resource language like Bengali into English during inference improve the accuracy of "
+           "the final answer?",
+    "rq2": "How much do translation errors affect the quality of the final output when the prompt is routed via a Machine "
            "Translation (MT) pipeline?",
     "rq3": "How can we develop a router which can automatically choose between Direct Prompting (DP) and "
-           "Machine-Translation Based Prompting (MTBP) inference based on the input prompt?",
+           "Machine Translation-Based Prompting (MTBP) inference for each prompt?",
 }
 
 
@@ -300,8 +300,9 @@ Questions about the Bengali language itself trail.</p>
 characters; generation used at most 512 new tokens and an instruction to answer in Bengali. Its answers are free text, and the BanglaMATH
 accuracies of Table 5.2 come from the judgments of the two annotators, who verified the answers themselves because the benchmark’s reference
 answers were often wrong. The accuracy of a strategy is the share of judgments in which its answer was better or tied, and the oracle is the
-share of judgments that are not “cannot assess”, both averaged over the two annotators. These per-item labels are not part of the released
-experiment data. The released survey reproduces the annotator agreement of Table 5.2.</p>
+share of judgments that are not “cannot assess”, both averaged over the two annotators. The accuracies are derived from the released annotator
+judgments (better or tied = correct; oracle = assessable share), averaged over two annotators. The released survey also reproduces the
+annotator agreement of Table 5.2.</p>
 {render(agreement)}
 <p class="caption">Table 5.2 (agreement columns) · Annotator agreement on the answers both annotators could assess, 50 sampled problems per model.</p>
 {details("Table A.1 · DP, MTBP and oracle accuracy on the full data (F) and the cleaned sample (C) of the four multiple-choice benchmarks. Claude Haiku 4.5 was evaluated on its own cleaned sample, and not on the full BnMMLU.", render(cleaned))}
@@ -459,6 +460,12 @@ def rq3_section():
     cl = cl[cl.arm.eq("Frozen reference") & cl.method.eq("pareto_tree")]
     candidates = tc[tc.Model.eq(tc.Model.iloc[0])]["Candidates evaluated"].tolist()
     tree_cfg, forest_cfg = (rq3.load_router(next(iter(rq3.MODELS)), method) for method in ROUTERS)
+    population = rq3.population()
+    cq_items = population[population.benchmark.eq("bennumeval")].item_key.nunique()
+    predictions = rq3.reference_predictions()
+    cq_test = int(predictions[predictions.benchmark.eq("bennumeval")].groupby(["method", "model"]).size().max())
+    cq_change = max(abs(100 * (g[g.benchmark.ne("bennumeval")].correct - g[g.benchmark.ne("bennumeval")].dp_ok).mean()
+                        - 100 * (g.correct - g.dp_ok).mean()) for _, g in predictions.groupby(["method", "model"]))
     return f"""<section class="band" id="rq3">
 <p class="kicker">RQ3 · Section 5.4</p>
 <h2>A router with two questions captures up to {r.captured.max():.0f}% of the available oracle gain</h2>
@@ -489,7 +496,9 @@ while the share of test prompts on which routing changes the outcome (routed to 
 <div class="panel"><div class="panel-head"><span>Test accuracy per benchmark (%)</span>{legend(["DP", "Decision tree", "Random forest", "Oracle"])}</div>
 {tabs("rq3b", panes)}
 <p class="caption">Table 5.6 · Test accuracy (%) of the reference routers per benchmark. The Qwen3 8B tab shows the data of Figure 6.3
-(DP, router and oracle accuracy per benchmark on the test set for Qwen3 8B); each group is labeled by its benchmark.</p></div>
+(DP, router and oracle accuracy per benchmark on the test set for Qwen3 8B); each group is labeled by its benchmark.
+BenNumEval enters routing only through its {cq_items:,} two-option comparison (CQ) questions. Their answer probabilities are still read over
+the letters A–D, and excluding the {cq_test} BenNumEval test prompts changes the router gains by at most {cq_change:.2f} pp.</p></div>
 {source("rq3.per_benchmark()", ["rq3/reference_predictions.parquet"])}
 <h3 class="minor">Ablations, controls and prompt-only routers</h3>
 <p class="body">Added features never entered the decision trees and did not reliably improve the random forest (below). Task-specific cutoffs
@@ -528,9 +537,9 @@ model inference, and checks them against the values printed in the thesis.</p>
 <div class="panel"><div class="panel-head"><span>Included</span></div><ul>
 <li>Item-level DP and MTBP outputs for every model–benchmark run, the human reviews, round trips, controlled edits and router features.</li>
 <li>The fitted reference routers; the package re-applies them and confirms the stored test routes.</li>
-<li><code>pipeline/</code>: the translation, inference, scoring and router-training scripts used on the GPU cluster.</li></ul></div>
+<li><code>pipeline/</code>: the translation, inference, scoring and router-training scripts used on the GPU cluster.</li>
+<li>BanglaMATH DP / MTBP / oracle accuracies (Table 5.2): 50 problems were sampled per model; the accuracies are derived from the released annotator judgments (better or tied = correct; oracle = assessable share), averaged over two annotators.</li></ul></div>
 <div class="panel"><div class="panel-head"><span>Not recomputable from the released data</span></div><ul>
-<li>BanglaMATH DP / MTBP / oracle accuracies (Table 5.2): 50 problems were sampled per model, and the accuracies come from the two annotators’ judgments; the per-item labels are not part of the released experiment data.</li>
 <li>New model outputs: generation needs a GPU (or the Sarvam and Anthropic APIs) and is not bit-identical across hardware.</li>
 <li>All router test results are exploratory because the test split was inspected in earlier work.</li></ul></div>
 </div>

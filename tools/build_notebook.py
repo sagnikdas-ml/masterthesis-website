@@ -43,7 +43,7 @@ pd.set_option("display.width", 200)
 print(f"{data.verify()} data files verified against manifest.json")
 """),
     md("""
-## RQ1: Does translating a low-resource language like Bengali into English during inference improve quality of output or reasoning?
+## RQ1: Does translating a low-resource language like Bengali into English during inference improve the accuracy of the final answer?
 
 ### Section 5.1, Table 5.1 and Table A.4: DP, MTBP and oracle on the full benchmarks
 
@@ -71,9 +71,9 @@ display(Markdown(f"Oracle gain over DP ranges from **{rq1_table.available_gain.m
 ### Table 5.2: BanglaMATH annotator agreement
 
 BanglaMATH is evaluated on 50 sampled problems per model. Its free-text answers were judged by two annotators in a blinded
-survey (the Model A/B/C mapping is in `thesis/banglamath.py`), and the DP / MTBP / oracle accuracies of Table 5.2 come from
-the two annotators' judgments; these per-item labels are not part of the released experiment data and are not recomputed
-here. The accuracy of a strategy is the share of judgments in which its answer was better or tied, and the oracle is the
+survey (the Model A/B/C mapping is in `thesis/banglamath.py`). The DP / MTBP / oracle accuracies of Table 5.2 are derived
+from the released annotator judgments (better or tied = correct; oracle = assessable share), averaged over two annotators.
+The accuracy of a strategy is the share of judgments in which its answer was better or tied, and the oracle is the
 share of judgments that are not "cannot assess", both averaged over the two annotators, who verified the answers themselves
 because the benchmark's reference answers were often wrong. The 50 problems were sampled with a fixed seed from items whose
 translation contains no Bengali characters, and generation used at most 512 new tokens with an instruction to answer in
@@ -106,7 +106,7 @@ display(category_per_model.loc[category_summary.sort_values("delta", ascending=F
 """),
     code("figures.categories(category_summary, category_per_model);"),
     md("""
-## RQ2: How much do translation errors affect the quality of final output when the prompt is routed via Machine Translation (MT) pipeline?
+## RQ2: How much do translation errors affect the quality of the final output when the prompt is routed via a Machine Translation (MT) pipeline?
 
 ### Section 5.3.1, Table 5.3 and Figure 5.3: human evaluation of 50 translated prompts
 
@@ -165,7 +165,7 @@ display(rq2.language_mix().query("benchmark == 'ALL'")[["model", "label", "n", "
 """),
     code("figures.interventions(interventions);"),
     md("""
-## RQ3: How can we develop a router which can automatically choose between Direct Prompting (DP) and Machine-Translation Based Prompting (MTBP) inference based on the input prompt?
+## RQ3: How can we develop a router which can automatically choose between Direct Prompting (DP) and Machine Translation-Based Prompting (MTBP) inference for each prompt?
 
 ### Table 4.3: source-disjoint router population (identical for both models)
 """),

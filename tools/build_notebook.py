@@ -73,7 +73,11 @@ display(Markdown(f"Oracle gain over DP ranges from **{rq1_table.available_gain.m
 BanglaMATH is evaluated on 50 sampled problems per model. Its free-text answers were judged by two annotators in a blinded
 survey (the Model A/B/C mapping is in `thesis/banglamath.py`), and the DP / MTBP / oracle accuracies of Table 5.2 come from
 the two annotators' judgments; these per-item labels are not part of the released experiment data and are not recomputed
-here. The released survey export contains the pairwise DP-vs-MTBP judgments, from which the agreement columns of Table 5.2
+here. The accuracy of a strategy is the share of judgments in which its answer was better or tied, and the oracle is the
+share of judgments that are not "cannot assess", both averaged over the two annotators, who verified the answers themselves
+because the benchmark's reference answers were often wrong. The 50 problems were sampled with a fixed seed from items whose
+translation contains no Bengali characters, and generation used at most 512 new tokens with an instruction to answer in
+Bengali. The released survey export contains the pairwise DP-vs-MTBP judgments, from which the agreement columns of Table 5.2
 are recomputed on the answers both annotators could assess.
 """),
     code("""
@@ -117,7 +121,7 @@ display(Markdown(f"Exact agreement on meaning preservation: **{meaning_agreement
     md("""
 ### Section 5.3.2, Figure 5.4: automatic checks on the test prompts
 
-A translation is clean when at most 5% of the characters of both the question stem and the options are Bengali script
+A translation is clean when less than 5% of the characters of both the question stem and the options are Bengali
 (training split). The automatic patterns compare the Bengali source with its translation on the 4,684 test prompts and
 report how often MTBP fails on prompts that DP answers correctly (Wilson 95% intervals). These are associations, not
 causal effects.
@@ -169,7 +173,9 @@ display(rq2.language_mix().query("benchmark == 'ALL'")[["model", "label", "n", "
     md("""
 ### Section 5.4.1, Table 5.5 and Figure 5.7: reference routers
 
-Captured gain is router gain divided by the oracle's available gain (Equation 4.4). Holm adjustment over the 4 primary
+Captured gain is router gain divided by the oracle's available gain (Equation 4.4). Outcome changed is the share of test
+prompts routed to MTBP on which exactly one of DP and MTBP is correct. The random forest routes to MTBP only when the DP
+and MTBP answers of the target model differ; the decision tree has no such condition. Holm adjustment over the 4 primary
 router comparisons. The saved router files are re-applied to the released features to confirm that they reproduce
 the stored test routes.
 """),
@@ -178,7 +184,7 @@ routers = rq3.reference_routers()
 display(routers.assign(Router=routers.method.map(rq3.ROUTERS), Model=routers.model.map(rq3.MODELS),
                        **{"Gain [95% CI]": [ci_text(g, l, h) for g, l, h in zip(routers.gain, routers.lo, routers.hi)],
                           "Holm p": routers.p_holm.map(p_text)})
-        [["Model", "Router", "n", "before", "mtbp", "after", "oracle", "Gain [95% CI]", "captured", "to_mtbp", "Holm p"]].round(2))
+        [["Model", "Router", "n", "before", "mtbp", "after", "oracle", "Gain [95% CI]", "captured", "to_mtbp", "outcome_changed", "Holm p"]].round(2))
 display(rq3.check_saved_routers().round(3))
 """),
     code("figures.routers(routers);"),

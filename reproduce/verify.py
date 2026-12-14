@@ -42,6 +42,10 @@ THESIS = [
     ("Table 5.5", "rq3_reference_routers", {"model": "qwen3-8b", "method": "random_forest"}, {"after": 57.05, "gain": 3.16, "lo": 2.35, "hi": 3.97, "captured": 37.8, "to_mtbp": 12.7}, .051),
     ("Table 5.5", "rq3_reference_routers", {"model": "gemma4-12b", "method": "pareto_tree"}, {"before": 60.70, "mtbp": 59.56, "oracle": 66.87}, .006),
     ("Table 5.5", "rq3_reference_routers", {"model": "qwen3-8b", "method": "pareto_tree"}, {"before": 53.89, "mtbp": 54.16, "oracle": 62.25}, .006),
+    ("Table 5.5", "rq3_reference_routers", {"model": "gemma4-12b", "method": "pareto_tree"}, {"outcome_changed": 4.7}, .051),
+    ("Table 5.5", "rq3_reference_routers", {"model": "gemma4-12b", "method": "random_forest"}, {"outcome_changed": 3.4}, .051),
+    ("Table 5.5", "rq3_reference_routers", {"model": "qwen3-8b", "method": "pareto_tree"}, {"outcome_changed": 9.2}, .051),
+    ("Table 5.5", "rq3_reference_routers", {"model": "qwen3-8b", "method": "random_forest"}, {"outcome_changed": 8.5}, .051),
     ("Table A.6", "rq3_tree_leaves", {"model": "gemma4-12b", "leaf": 2}, {"n": 1359, "dp": 38.34, "mtbp": 35.54}, .006),
     ("Table A.6", "rq3_tree_leaves", {"model": "gemma4-12b", "leaf": 3}, {"n": 1030, "dp": 48.25, "mtbp": 49.61, "rescues": 125, "harms": 111}, .006),
     ("Section 5.4.3", "rq3_prompt_only", {"model": "qwen3-8b", "regime": "bn_only", "method": "random_forest"}, {"gain": .68}, .006),
@@ -169,6 +173,26 @@ THESIS = [
     ('Table 5.6', 'rq3_per_benchmark', {'model': 'qwen3-8b', 'benchmark': 'bnmmlu'}, {'n': 3944, 'dp': 54.06, 'mtbp': 53.8, 'tree': 56.69, 'forest': 56.85, 'oracle': 61.99}, 0.006),
 ]
 
+SUPPLEMENTARY = [
+    ("Earlier draft, Figure 5.5", "rq2_automatic_patterns", {"pattern": "Numbers changed", "model": "gemma4-12b", "present": False}, {"fail_rate": 12}, .5),
+    ("Earlier draft, Figure 5.5", "rq2_automatic_patterns", {"pattern": "Math symbols changed", "model": "gemma4-12b", "present": False}, {"fail_rate": 12}, .5),
+    ("Earlier draft, Figure 5.7", "rq2_interventions", {"model": "gemma4-12b", "variant": "drop_10"}, {"lo": -8.40, "hi": -3.38}, .006),
+    ("Earlier draft, Figure 5.7", "rq2_interventions", {"model": "qwen3-8b", "variant": "drop_10"}, {"lo": -6.78, "hi": -1.63}, .006),
+    ("Earlier draft, Figure 5.7", "rq2_interventions", {"model": "gemma4-12b", "variant": "drop_25"}, {"lo": -13.01, "hi": -6.64}, .006),
+    ("Earlier draft, Figure 5.7", "rq2_interventions", {"model": "qwen3-8b", "variant": "drop_25"}, {"lo": -15.45, "hi": -8.81}, .006),
+    ("Earlier draft, Section 5.4.3", "rq3_prompt_only", {"model": "gemma4-12b", "regime": "bn_only", "method": "random_forest"}, {"gain": .47, "lo": -.09, "hi": .98}, .006),
+    ("Earlier draft, Section 5.4.3", "rq3_prompt_only", {"model": "qwen3-8b", "regime": "bn_only", "method": "random_forest"}, {"lo": .04, "hi": 1.39}, .006),
+    ("Earlier draft, Section 5.4.3", "rq3_prompt_only", {"model": "gemma4-12b", "regime": "bn_en", "method": "random_forest"}, {"gain": .26, "lo": -.30, "hi": .81}, .006),
+    ("Earlier draft, Section 5.4.3", "rq3_prompt_only", {"model": "qwen3-8b", "regime": "bn_en", "method": "random_forest"}, {"gain": .13, "lo": -.28, "hi": .56}, .006),
+    ("Earlier draft, Section 5.4.3", "rq3_cleaned", {"model": "gemma4-12b", "method": "pareto_tree"}, {"n": 1544, "gain": 2.40}, .006),
+    ("Earlier draft, Section 5.4.3", "rq3_cleaned", {"model": "qwen3-8b", "method": "pareto_tree"}, {"gain": 5.76}, .006),
+    ("Earlier draft, Section 5.4.3", "rq3_task_cutoffs", {"model": "gemma4-12b", "router": "pareto_tree", "before_arm": "reference", "after_arm": "task_cutoffs"}, {"gain": -.17}, .006),
+]
+
+SUPPLEMENTARY_SUMMARY = [
+    ("Earlier draft, Section 5.3.2", ["rq2_roundtrip", "generated"], 2999),
+]
+
 FEATURES = [
     ("Add NLP preservation checks", "Random forest", "+0.09 [-0.00, +0.19]", "+0.02 [-0.11, +0.15]"),
     ("Add source complexity", "Random forest", "-0.21 [-0.43, +0.00]", "-0.15 [-0.45, +0.15]"),
@@ -194,9 +218,9 @@ SUMMARY = [
 ]
 
 
-def check():
-    tables, failures, checked = {}, [], 0
-    for source, name, where, expected, tolerance in THESIS:
+def table_checks(entries, tables):
+    failures, checked = [], 0
+    for source, name, where, expected, tolerance in entries:
         if name not in tables:
             tables[name] = pd.read_csv(RESULTS / "tables" / f"{name}.csv")
         frame = tables[name]
@@ -213,14 +237,26 @@ def check():
             checked += 1
             if abs(float(row[column]) - value) > tolerance + 1e-9:
                 failures.append((source, name, where, column, float(row[column]), value))
-    summary = json.loads((RESULTS / "summary.json").read_text(encoding="utf-8"))
-    for source, path, value in SUMMARY:
-        checked += 1
+    return checked, failures
+
+
+def summary_checks(entries, summary):
+    failures = []
+    for source, path, value in entries:
         found = summary
         for part in path:
             found = found[part]
         if abs(float(found) - value) > (.006 if isinstance(value, float) and not value.is_integer() else 1e-6):
             failures.append((source, path, found, value))
+    return len(entries), failures
+
+
+def check():
+    tables = {}
+    checked, failures = table_checks(THESIS, tables)
+    summary = json.loads((RESULTS / "summary.json").read_text(encoding="utf-8"))
+    count, found = summary_checks(SUMMARY, summary)
+    checked, failures = checked + count, failures + found
     families = pd.read_csv(RESULTS / "tables" / "rq3_feature_families.csv").set_index(["Feature change", "Router"])
     for change, router, gemma, qwen in FEATURES:
         checked += 2
@@ -236,12 +272,24 @@ def check():
     return checked, failures
 
 
+def supplementary():
+    checked, failures = table_checks(SUPPLEMENTARY, {})
+    summary = json.loads((RESULTS / "summary.json").read_text(encoding="utf-8"))
+    count, found = summary_checks(SUPPLEMENTARY_SUMMARY, summary)
+    return checked + count, failures + found
+
+
 def main():
     checked, failures = check()
     for failure in failures:
         print("MISMATCH", failure)
     print(f"{checked - len(failures)}/{checked} thesis values reproduced")
-    sys.exit(1 if failures else 0)
+    extra, extra_failures = supplementary()
+    print("supplementary checks (values not printed in the final thesis)")
+    for failure in extra_failures:
+        print("MISMATCH", failure)
+    print(f"{extra - len(extra_failures)}/{extra} supplementary checks passed")
+    sys.exit(1 if failures or extra_failures else 0)
 
 
 if __name__ == "__main__":

@@ -95,10 +95,11 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <p class="eyebrow"><span class="logo">বা→En</span> Master’s thesis · University of Technology Nuremberg · 2026</p>
 <h1><span style="--i:0">When</span> <span style="--i:1">should</span> <span style="--i:2">an</span> <span style="--i:3">LLM</span> <span style="--i:4">read</span> <span style="--i:5">Bengali</span> <span style="--i:6">in</span> <span style="--i:7">English?</span> </h1>
 <p class="lead">Evaluating Machine Translation to English for Bengali NLP with Large Language Models: <b>4</b> LLMs, <b>5</b> Bengali benchmarks, <b>383,876</b> paired DP / MTBP evaluations,
-and an open package that recomputes every reported number.</p>
+and an open package that recomputes all reproducible results from the released experiment data (BanglaMATH accuracies come from
+annotator judgments and are the exception).</p>
 <div class="cta"><a class="btn primary" href="#reproduce">Reproduce the results</a><a class="btn ghost" href="#notebook">Open the notebook ↓</a></div>
-<p class="proof"><span class="dot ok"></span><b>528 / 528</b> values printed in the thesis are
-reproduced by <code>verify.py</code> from the released data</p>
+<p class="proof"><span class="dot ok"></span><b>532/532</b> automated verification checks passed
+· <code>verify.py</code> on the released data</p>
 </section><section class="band" id="example">
 <p class="kicker">One prompt, two routes</p>
 <h2>DP and MTBP fail on different prompts</h2>
@@ -260,9 +261,12 @@ Questions about the Bengali language itself trail.</p>
 <p class="caption">Hover a category for the per-model differences (Table A.5).</p></div>
 <p class="source"><span>Computed by</span> <code>rq1.category_table()</code> <span>from</span> <code>rq1/full/*.parquet</code></p>
 <h3 class="minor">BanglaMATH and the cleaned sample</h3>
-<p class="body">BanglaMATH is evaluated on 50 sampled problems per model. Its answers are free text, and the BanglaMATH accuracies of
-Table 5.2 come from the judgments of the two annotators; these per-item labels are not part of the released experiment data. The released
-survey reproduces the annotator agreement of Table 5.2.</p>
+<p class="body">BanglaMATH is evaluated on 50 problems per model, sampled with a fixed seed from items whose translation contains no Bengali
+characters; generation used at most 512 new tokens and an instruction to answer in Bengali. Its answers are free text, and the BanglaMATH
+accuracies of Table 5.2 come from the judgments of the two annotators, who verified the answers themselves because the benchmark’s reference
+answers were often wrong. The accuracy of a strategy is the share of judgments in which its answer was better or tied, and the oracle is the
+share of judgments that are not “cannot assess”, both averaged over the two annotators. These per-item labels are not part of the released
+experiment data. The released survey reproduces the annotator agreement of Table 5.2.</p>
 <div class="scroll"><table><thead><tr><th>Model</th><th>Assessable n</th><th>Exact agreement %</th><th>Cohen’s κ</th></tr></thead><tbody><tr><td>Gemma 4 12B</td><td class="num">46</td><td class="num">86.96</td><td class="num">0.751</td></tr><tr><td>Qwen3 8B</td><td class="num">40</td><td class="num">72.5</td><td class="num">0.591</td></tr><tr><td>Tiny Aya Fire</td><td class="num">22</td><td class="num">86.36</td><td class="num">0.748</td></tr></tbody></table></div>
 <p class="caption">Table 5.2 (agreement columns) · Annotator agreement on the answers both annotators could assess, 50 sampled problems per model.</p>
 <details class="more"><summary>Table A.1 · DP, MTBP and oracle accuracy on the full data (F) and the cleaned sample (C) of the four multiple-choice benchmarks. Claude Haiku 4.5 was evaluated on its own cleaned sample, and not on the full BnMMLU.</summary><div class="scroll"><table><thead><tr><th>Model</th><th>Benchmark</th><th>F/C</th><th>n</th><th>DP %</th><th>MTBP %</th><th>Oracle %</th><th>Oracle gain pp</th></tr></thead><tbody><tr><td>Gemma 4 12B</td><td>BnMMLU</td><td>F</td><td>119,308</td><td class="num">60.04</td><td class="num">55.08</td><td class="num">70.46</td><td>+10.43</td></tr><tr><td>Gemma 4 12B</td><td>BnMMLU</td><td>C</td><td>6,971</td><td class="num">60.58</td><td class="num">55.97</td><td class="num">70.82</td><td>+10.24</td></tr><tr><td>Gemma 4 12B</td><td>BLUCK</td><td>F</td><td>2,364</td><td class="num">56.68</td><td class="num">45.26</td><td class="num">68.15</td><td>+11.46</td></tr><tr><td>Gemma 4 12B</td><td>BLUCK</td><td>C</td><td>339</td><td class="num">58.7</td><td class="num">42.77</td><td class="num">67.55</td><td>+8.85</td></tr><tr><td>Gemma 4 12B</td><td>BenNumEval</td><td>F</td><td>3,224</td><td class="num">47.95</td><td class="num">45.87</td><td class="num">58.13</td><td>+10.17</td></tr><tr><td>Gemma 4 12B</td><td>BenNumEval</td><td>C</td><td>2,693</td><td class="num">45.45</td><td class="num">44.0</td><td class="num">56.15</td><td>+10.69</td></tr><tr><td>Gemma 4 12B</td><td>Belebele</td><td>F</td><td>900</td><td class="num">87.11</td><td class="num">81.22</td><td class="num">91.89</td><td>+4.78</td></tr><tr><td>Gemma 4 12B</td><td>Belebele</td><td>C</td><td>481</td><td class="num">86.07</td><td class="num">80.25</td><td class="num">90.85</td><td>+4.78</td></tr><tr><td>Qwen3 8B</td><td>BnMMLU</td><td>F</td><td>119,308</td><td class="num">53.67</td><td class="num">52.45</td><td class="num">67.4</td><td>+13.73</td></tr><tr><td>Qwen3 8B</td><td>BnMMLU</td><td>C</td><td>6,971</td><td class="num">53.97</td><td class="num">54.55</td><td class="num">68.58</td><td>+14.62</td></tr><tr><td>Qwen3 8B</td><td>BLUCK</td><td>F</td><td>2,364</td><td class="num">44.37</td><td class="num">38.75</td><td class="num">59.09</td><td>+14.72</td></tr><tr><td>Qwen3 8B</td><td>BLUCK</td><td>C</td><td>339</td><td class="num">43.66</td><td class="num">43.07</td><td class="num">62.24</td><td>+18.58</td></tr><tr><td>Qwen3 8B</td><td>BenNumEval</td><td>F</td><td>3,224</td><td class="num">35.17</td><td class="num">31.48</td><td class="num">43.98</td><td>+8.81</td></tr><tr><td>Qwen3 8B</td><td>BenNumEval</td><td>C</td><td>2,693</td><td class="num">32.6</td><td class="num">28.37</td><td class="num">41.0</td><td>+8.39</td></tr><tr><td>Qwen3 8B</td><td>Belebele</td><td>F</td><td>900</td><td class="num">76.11</td><td class="num">77.56</td><td class="num">87.0</td><td>+10.89</td></tr><tr><td>Qwen3 8B</td><td>Belebele</td><td>C</td><td>481</td><td class="num">73.6</td><td class="num">73.39</td><td class="num">83.78</td><td>+10.19</td></tr><tr><td>Tiny Aya Fire</td><td>BnMMLU</td><td>F</td><td>119,308</td><td class="num">32.23</td><td class="num">43.85</td><td class="num">55.83</td><td>+23.60</td></tr><tr><td>Tiny Aya Fire</td><td>BnMMLU</td><td>C</td><td>6,971</td><td class="num">32.25</td><td class="num">44.43</td><td class="num">55.77</td><td>+23.53</td></tr><tr><td>Tiny Aya Fire</td><td>BLUCK</td><td>F</td><td>2,364</td><td class="num">27.79</td><td class="num">29.78</td><td class="num">44.71</td><td>+16.92</td></tr><tr><td>Tiny Aya Fire</td><td>BLUCK</td><td>C</td><td>339</td><td class="num">33.04</td><td class="num">35.99</td><td class="num">53.69</td><td>+20.65</td></tr><tr><td>Tiny Aya Fire</td><td>BenNumEval</td><td>F</td><td>3,224</td><td class="num">12.44</td><td class="num">18.08</td><td class="num">21.74</td><td>+9.31</td></tr><tr><td>Tiny Aya Fire</td><td>BenNumEval</td><td>C</td><td>2,693</td><td class="num">9.73</td><td class="num">15.26</td><td class="num">18.08</td><td>+8.35</td></tr><tr><td>Tiny Aya Fire</td><td>Belebele</td><td>F</td><td>900</td><td class="num">40.11</td><td class="num">63.22</td><td class="num">73.56</td><td>+33.44</td></tr><tr><td>Tiny Aya Fire</td><td>Belebele</td><td>C</td><td>481</td><td class="num">36.59</td><td class="num">63.83</td><td class="num">72.14</td><td>+35.55</td></tr><tr><td>Claude Haiku 4.5</td><td>BnMMLU</td><td>C</td><td>6,989</td><td class="num">69.14</td><td class="num">57.96</td><td class="num">76.13</td><td>+7.00</td></tr><tr><td>Claude Haiku 4.5</td><td>BLUCK</td><td>F</td><td>2,364</td><td class="num">66.33</td><td class="num">49.03</td><td class="num">75.42</td><td>+9.09</td></tr><tr><td>Claude Haiku 4.5</td><td>BLUCK</td><td>C</td><td>340</td><td class="num">63.24</td><td class="num">49.41</td><td class="num">73.53</td><td>+10.29</td></tr><tr><td>Claude Haiku 4.5</td><td>BenNumEval</td><td>F</td><td>3,224</td><td class="num">57.26</td><td class="num">50.0</td><td class="num">65.57</td><td>+8.31</td></tr><tr><td>Claude Haiku 4.5</td><td>BenNumEval</td><td>C</td><td>2,714</td><td class="num">55.82</td><td class="num">48.93</td><td class="num">64.78</td><td>+8.95</td></tr><tr><td>Claude Haiku 4.5</td><td>Belebele</td><td>F</td><td>900</td><td class="num">88.33</td><td class="num">82.33</td><td class="num">92.44</td><td>+4.11</td></tr><tr><td>Claude Haiku 4.5</td><td>Belebele</td><td>C</td><td>481</td><td class="num">84.41</td><td class="num">80.25</td><td class="num">89.4</td><td>+4.99</td></tr></tbody></table></div></details>
@@ -283,7 +287,7 @@ similarity does not separate faithful from unfaithful translations, as even tran
 <p class="source"><span>Computed by</span> <code>rq2.human_table(), rq2.artifact_types(), rq2.roundtrip_meaning()</code> <span>from</span> <code>rq2/human/reviews.parquet</code></p>
 <details class="more"><summary>Table 5.3 · Human evaluation of 50 translated prompts (counts).</summary><div class="scroll"><table><thead><tr><th>Rubric item</th><th>Judgment</th><th>Annotator 1</th><th>Annotator 2</th></tr></thead><tbody><tr><td>Meaning preservation</td><td>preserved</td><td class="num">32</td><td class="num">39</td></tr><tr><td>Meaning preservation</td><td>minor change</td><td class="num">16</td><td class="num">6</td></tr><tr><td>Meaning preservation</td><td>major change</td><td class="num">2</td><td class="num">5</td></tr><tr><td>Omission</td><td>none</td><td class="num">29</td><td class="num">47</td></tr><tr><td>Omission</td><td>minor</td><td class="num">19</td><td class="num">3</td></tr><tr><td>Omission</td><td>major</td><td class="num">2</td><td class="num">0</td></tr><tr><td>Language of translated prompt</td><td>English</td><td class="num">39</td><td class="num">29</td></tr><tr><td>Language of translated prompt</td><td>Bengali</td><td class="num">10</td><td class="num">10</td></tr><tr><td>Language of translated prompt</td><td>mixed</td><td class="num">1</td><td class="num">11</td></tr><tr><td>Artifact found</td><td>Untranslated text</td><td class="num">24</td><td class="num">23</td></tr><tr><td>Artifact found</td><td>Option meaning change</td><td class="num">3</td><td class="num">5</td></tr><tr><td>Artifact found</td><td>Number change</td><td class="num">2</td><td class="num">2</td></tr><tr><td>Artifact found</td><td>Other (tag occurrences)</td><td class="num">4</td><td class="num">6</td></tr><tr><td>Artifact found</td><td class="num">nan</td><td class="num">20</td><td class="num">20</td></tr><tr><td>Harmless paraphrasing</td><td>Yes</td><td class="num">49</td><td class="num">42</td></tr></tbody></table></div></details>
 <h3 class="minor">Automatic checks on the 4,684 test prompts</h3>
-<p class="body">Only <b>2,095</b> multiple-choice training prompts have a clean translation (at most 5% Bengali script in stem and
+<p class="body">Only <b>2,095</b> multiple-choice training prompts have a clean translation (less than 5% Bengali characters in stem and
 options). Changed numbers and changed math symbols coincide with higher MTBP failure rates on DP-correct prompts, clearly for Gemma 4 12B
 (25% and 35% against 12%), whereas leftover Bengali
 does not. These are associations, not causal effects. Of 3,000 sampled round trips, 2,999 were generated and
@@ -305,15 +309,23 @@ same prompts. Only content deletion shows a clear harm that grows with the amoun
 <p class="kicker">RQ3 · Section 5.4</p>
 <h2>A router with two questions captures up to 38% of the available oracle gain</h2>
 <p class="sub">How can we develop a router which can automatically choose between Direct Prompting (DP) and Machine-Translation Based Prompting (MTBP) inference based on the input prompt?</p>
-<p class="body">Both reference routers improve over DP for both models on the 4,684 test prompts per model. The selected trees
-use only model signals: DP confidence and whether the two open models agree. All router test results are exploratory, because the test
-split was inspected in earlier work.</p>
+<p class="body">Both reference routers improve over DP for both models on the 4,684 test prompts per model. All router test
+results are exploratory, because the test split was inspected in earlier work.</p>
+<p class="body"><b>Decision tree.</b> The candidate features are 8: four confidences (DP and MTBP, for the target and the
+helper model), three agreements, and the length of the Bengali prompt. The fitted rules use only confidence and agreement.
+<b>Random forest.</b> 17 model signals, 300 trees, at least
+60 training prompts per leaf, and a cutoff of 0.55.</p>
+<p class="body">The forest routes a prompt to MTBP only when the DP and MTBP answers of the target model differ; the tree has no such
+condition, so it also routes prompts on which both answers are the same, which cannot change the result. This is why the tree routes far more
+prompts to MTBP (Gemma 4 12B 23.0% vs. 4.9%, Qwen3 8B 41.5% vs. 12.7%),
+while the share of test prompts on which routing changes the outcome (routed to MTBP and exactly one of DP and MTBP correct) is close:
+Gemma 4 12B tree 4.7%, forest 3.4%; Qwen3 8B tree 9.2%, forest 8.5%.</p>
 <div class="chips"><div class="chip"><span class="chip-label">Gemma 4 12B · Decision tree</span><span class="chip-value up">+0.83 pp</span></div><div class="chip"><span class="chip-label">Gemma 4 12B · Random forest</span><span class="chip-value up">+1.07 pp</span></div><div class="chip"><span class="chip-label">Qwen3 8B · Decision tree</span><span class="chip-value up">+3.14 pp</span></div><div class="chip"><span class="chip-label">Qwen3 8B · Random forest</span><span class="chip-value up">+3.16 pp</span></div></div>
 <div class="panel"><div class="panel-head"><span>Test accuracy (%)</span><div class="legend"><span><i style="background:var(--dp)"></i>DP</span><span><i style="background:var(--tree)"></i>Decision tree</span><span><i style="background:var(--forest)"></i>Random forest</span><span><i style="background:var(--oracle)"></i>Oracle</span></div></div>
 <svg class="chart" viewBox="0 0 1100 240" role="img"><line class="grid" x1="44" x2="1092" y1="206.0" y2="206.0"/><text class="axis" x="36" y="210.0" text-anchor="end">45</text><line class="grid" x1="44" x2="1092" y1="167.2" y2="167.2"/><text class="axis" x="36" y="171.2" text-anchor="end">50</text><line class="grid" x1="44" x2="1092" y1="128.4" y2="128.4"/><text class="axis" x="36" y="132.4" text-anchor="end">55</text><line class="grid" x1="44" x2="1092" y1="89.6" y2="89.6"/><text class="axis" x="36" y="93.6" text-anchor="end">60</text><line class="grid" x1="44" x2="1092" y1="50.8" y2="50.8"/><text class="axis" x="36" y="54.8" text-anchor="end">65</text><line class="grid" x1="44" x2="1092" y1="12.0" y2="12.0"/><text class="axis" x="36" y="16.0" text-anchor="end">70</text><rect class="bar" data-tip="Gemma 4 12B · DP: 60.70%" x="250.0" y="84.2" width="25.0" height="121.8" rx="3" fill="var(--dp)"/><rect class="bar" data-tip="Gemma 4 12B · Decision tree: 61.53%" x="278.0" y="77.7" width="25.0" height="128.3" rx="3" fill="var(--tree)"/><rect class="bar" data-tip="Gemma 4 12B · Random forest: 61.76%" x="306.0" y="75.9" width="25.0" height="130.1" rx="3" fill="var(--forest)"/><rect class="bar" data-tip="Gemma 4 12B · Oracle: 66.87%" x="334.0" y="36.3" width="25.0" height="169.7" rx="3" fill="var(--oracle)"/><text class="label" x="306.0" y="230" text-anchor="middle">Gemma 4 12B</text><rect class="bar" data-tip="Qwen3 8B · DP: 53.89%" x="774.0" y="137.0" width="25.0" height="69.0" rx="3" fill="var(--dp)"/><rect class="bar" data-tip="Qwen3 8B · Decision tree: 57.02%" x="802.0" y="112.7" width="25.0" height="93.3" rx="3" fill="var(--tree)"/><rect class="bar" data-tip="Qwen3 8B · Random forest: 57.05%" x="830.0" y="112.5" width="25.0" height="93.5" rx="3" fill="var(--forest)"/><rect class="bar" data-tip="Qwen3 8B · Oracle: 62.25%" x="858.0" y="72.1" width="25.0" height="133.9" rx="3" fill="var(--oracle)"/><text class="label" x="830.0" y="230" text-anchor="middle">Qwen3 8B</text></svg>
 <p class="caption">Figure 5.7 · DP, decision-tree router, random-forest router and oracle accuracy on the 4,684 test prompts per model.</p></div>
 <p class="source"><span>Computed by</span> <code>rq3.reference_routers(), rq3.check_saved_routers()</code> <span>from</span> <code>rq3/reference_predictions.parquet</code> <code>rq3/models/*.joblib</code></p>
-<details class="more"><summary>Table 5.5 · Reference routers on the test set. DP / MTBP / oracle accuracy is 60.70 / 59.56 / 66.87% for Gemma 4 12B and 53.89 / 54.16 / 62.25% for Qwen3 8B. Captured and To MTBP as in Equation 4.4.</summary><div class="scroll"><table><thead><tr><th>Model</th><th>Router</th><th>Accuracy %</th><th>Gain vs DP pp [95% CI]</th><th>Captured oracle gain</th><th>Routed to MTBP</th><th>Holm p</th></tr></thead><tbody><tr><td>Gemma 4 12B</td><td>Decision tree</td><td class="num">61.53</td><td>+0.83 [+0.21, +1.43]</td><td>13.5%</td><td>23.0%</td><td>0.010</td></tr><tr><td>Gemma 4 12B</td><td>Random forest</td><td class="num">61.76</td><td>+1.07 [+0.53, +1.58]</td><td>17.3%</td><td>4.9%</td><td>&lt;0.001</td></tr><tr><td>Qwen3 8B</td><td>Decision tree</td><td class="num">57.02</td><td>+3.14 [+2.26, +3.97]</td><td>37.5%</td><td>41.5%</td><td>&lt;0.001</td></tr><tr><td>Qwen3 8B</td><td>Random forest</td><td class="num">57.05</td><td>+3.16 [+2.35, +3.97]</td><td>37.8%</td><td>12.7%</td><td>&lt;0.001</td></tr></tbody></table></div></details>
+<details class="more"><summary>Table 5.5 · Reference routers on the test set. DP / MTBP / oracle accuracy is 60.70 / 59.56 / 66.87% for Gemma 4 12B and 53.89 / 54.16 / 62.25% for Qwen3 8B. Captured and To MTBP as in Equation 4.4. Outcome changed is the share of prompts routed to MTBP on which exactly one of DP and MTBP is correct, i.e., on which the routing decision changes the result.</summary><div class="scroll"><table><thead><tr><th>Model</th><th>Router</th><th>Accuracy %</th><th>Gain vs DP pp [95% CI]</th><th>Captured oracle gain</th><th>Routed to MTBP</th><th>Outcome changed</th><th>Holm p</th></tr></thead><tbody><tr><td>Gemma 4 12B</td><td>Decision tree</td><td class="num">61.53</td><td>+0.83 [+0.21, +1.43]</td><td>13.5%</td><td>23.0%</td><td>4.7%</td><td>0.010</td></tr><tr><td>Gemma 4 12B</td><td>Random forest</td><td class="num">61.76</td><td>+1.07 [+0.53, +1.58]</td><td>17.3%</td><td>4.9%</td><td>3.4%</td><td>&lt;0.001</td></tr><tr><td>Qwen3 8B</td><td>Decision tree</td><td class="num">57.02</td><td>+3.14 [+2.26, +3.97]</td><td>37.5%</td><td>41.5%</td><td>9.2%</td><td>&lt;0.001</td></tr><tr><td>Qwen3 8B</td><td>Random forest</td><td class="num">57.05</td><td>+3.16 [+2.35, +3.97]</td><td>37.8%</td><td>12.7%</td><td>8.5%</td><td>&lt;0.001</td></tr></tbody></table></div></details>
 <div class="grid2"><div class="panel tree-card"><div class="panel-head"><span>Gemma 4 12B · selected decision tree</span></div><div class="tree"><div class="node"><div class="q">DP confidence ≤ 0.998?</div><div class="kids"><div><span>yes</span><div class="node"><div class="q">Gemma and Qwen agree under MTBP?</div><div class="kids"><div><span>yes</span><div class="leaf mtbp">MTBP</div></div><div><span>no</span><div class="leaf dp">DP</div></div></div></div></div><div><span>no</span><div class="leaf dp">DP</div></div></div></div></div><p class="caption">Validation: 1,030 prompts sent to MTBP, 125 rescued, 111 harmed (net +14). The helper model only informs the decision; the answer is always the target model’s.</p></div><div class="panel tree-card"><div class="panel-head"><span>Qwen3 8B · selected decision tree</span></div><div class="tree"><div class="node"><div class="q">Gemma and Qwen agree under DP?</div><div class="kids"><div><span>yes</span><div class="leaf dp">DP</div></div><div><span>no</span><div class="leaf mtbp">MTBP</div></div></div></div></div><p class="caption">Validation: 1,963 prompts sent to MTBP, 268 rescued, 139 harmed (net +129). The helper model only informs the decision; the answer is always the target model’s.</p></div></div>
 <p class="source"><span>Computed by</span> <code>rq3.tree_text(model), rq3.tree_leaves(model)</code> <span>from</span> <code>rq3/models/*_pareto_tree_model_signals.joblib</code> <code>rq3/population_features.parquet</code></p>
 <details class="more"><summary>Table A.6 · Leaves of the selected decision trees on the validation set. Accuracies are in %, and Net is the change in correct answers compared with DP.</summary><div class="scroll"><table><thead><tr><th>Model</th><th>Leaf</th><th>Choice</th><th>n</th><th>DP %</th><th>MTBP %</th><th>Rescues</th><th>Harms</th></tr></thead><tbody><tr><td>Gemma 4 12B</td><td class="num">2</td><td>DP</td><td class="num">1359</td><td class="num">38.34</td><td class="num">35.54</td><td class="num">0</td><td class="num">0</td></tr><tr><td>Gemma 4 12B</td><td class="num">3</td><td>MTBP</td><td class="num">1030</td><td class="num">48.25</td><td class="num">49.61</td><td class="num">125</td><td class="num">111</td></tr><tr><td>Gemma 4 12B</td><td class="num">5</td><td>DP</td><td class="num">780</td><td class="num">71.41</td><td class="num">65.26</td><td class="num">0</td><td class="num">0</td></tr><tr><td>Gemma 4 12B</td><td class="num">6</td><td>DP</td><td class="num">1503</td><td class="num">88.89</td><td class="num">88.56</td><td class="num">0</td><td class="num">0</td></tr><tr><td>Qwen3 8B</td><td class="num">1</td><td>MTBP</td><td class="num">1963</td><td class="num">25.98</td><td class="num">32.55</td><td class="num">268</td><td class="num">139</td></tr><tr><td>Qwen3 8B</td><td class="num">2</td><td>DP</td><td class="num">2709</td><td class="num">73.61</td><td class="num">68.11</td><td class="num">0</td><td class="num">0</td></tr></tbody></table></div></details>
@@ -345,7 +357,7 @@ cd thesis-reproduction</code></pre></div><div class="step"><span class="num">02<
 pip install -r requirements.txt</code></pre></div><div class="step"><span class="num">03</span><h3>Fetch the data</h3><pre><code>python fetch_data.py
 # 96 files, 123 MiB, SHA-256 checked</code></pre></div><div class="step"><span class="num">04</span><h3>Recompute and verify</h3><pre><code>python run_all.py
 python verify.py
-# 528/528 thesis values reproduced</code></pre></div></div>
+# 532/532 thesis values reproduced</code></pre></div></div>
 <div class="grid2 notes">
 <div class="panel"><div class="panel-head"><span>Included</span></div><ul>
 <li>Item-level DP and MTBP outputs for every model–benchmark run, the human reviews, round trips, controlled edits and router features.</li>
@@ -734,7 +746,11 @@ the 15 model × benchmark combinations. Claude Haiku 4.5 was not run on the full
 <h5>Table 5.2: BanglaMATH annotator agreement</h5><p>BanglaMATH is evaluated on 50 sampled problems per model. Its free-text answers were judged by two annotators in a blinded
 survey (the Model A/B/C mapping is in <code>thesis/banglamath.py</code>), and the DP / MTBP / oracle accuracies of Table 5.2 come from
 the two annotators' judgments; these per-item labels are not part of the released experiment data and are not recomputed
-here. The released survey export contains the pairwise DP-vs-MTBP judgments, from which the agreement columns of Table 5.2
+here. The accuracy of a strategy is the share of judgments in which its answer was better or tied, and the oracle is the
+share of judgments that are not "cannot assess", both averaged over the two annotators, who verified the answers themselves
+because the benchmark's reference answers were often wrong. The 50 problems were sampled with a fixed seed from items whose
+translation contains no Bengali characters, and generation used at most 512 new tokens with an instruction to answer in
+Bengali. The released survey export contains the pairwise DP-vs-MTBP judgments, from which the agreement columns of Table 5.2
 are recomputed on the answers both annotators could assess.</p>
 </div>
 </div>
@@ -1718,7 +1734,7 @@ distinct valid items and at least three models; <em>Mixed Bengali language</em> 
 </div>
 <div class="cell border-box-sizing text_cell rendered"><div class="inner_cell">
 <div class="text_cell_render border-box-sizing rendered_html">
-<h5>Section 5.3.2, Figure 5.4: automatic checks on the test prompts</h5><p>A translation is clean when at most 5% of the characters of both the question stem and the options are Bengali script
+<h5>Section 5.3.2, Figure 5.4: automatic checks on the test prompts</h5><p>A translation is clean when less than 5% of the characters of both the question stem and the options are Bengali
 (training split). The automatic patterns compare the Bengali source with its translation on the 4,684 test prompts and
 report how often MTBP fails on prompts that DP answers correctly (Wilson 95% intervals). These are associations, not
 causal effects.</p>
@@ -2803,7 +2819,9 @@ Bengali stem or options is evaluated on the clean pool (2,000-draw item bootstra
 </div>
 <div class="cell border-box-sizing text_cell rendered"><div class="inner_cell">
 <div class="text_cell_render border-box-sizing rendered_html">
-<h5>Section 5.4.1, Table 5.5 and Figure 5.7: reference routers</h5><p>Captured gain is router gain divided by the oracle's available gain (Equation 4.4). Holm adjustment over the 4 primary
+<h5>Section 5.4.1, Table 5.5 and Figure 5.7: reference routers</h5><p>Captured gain is router gain divided by the oracle's available gain (Equation 4.4). Outcome changed is the share of test
+prompts routed to MTBP on which exactly one of DP and MTBP is correct. The random forest routes to MTBP only when the DP
+and MTBP answers of the target model differ; the decision tree has no such condition. Holm adjustment over the 4 primary
 router comparisons. The saved router files are re-applied to the released features to confirm that they reproduce
 the stored test routes.</p>
 </div>
@@ -2817,7 +2835,7 @@ the stored test routes.</p>
 <span class="n">display</span><span class="p">(</span><span class="n">routers</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">Router</span><span class="o">=</span><span class="n">routers</span><span class="o">.</span><span class="n">method</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">rq3</span><span class="o">.</span><span class="n">ROUTERS</span><span class="p">),</span> <span class="n">Model</span><span class="o">=</span><span class="n">routers</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">rq3</span><span class="o">.</span><span class="n">MODELS</span><span class="p">),</span>
                        <span class="o">**</span><span class="p">{</span><span class="s2">"Gain [95% CI]"</span><span class="p">:</span> <span class="p">[</span><span class="n">ci_text</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="n">l</span><span class="p">,</span> <span class="n">h</span><span class="p">)</span> <span class="k">for</span> <span class="n">g</span><span class="p">,</span> <span class="n">l</span><span class="p">,</span> <span class="n">h</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">routers</span><span class="o">.</span><span class="n">gain</span><span class="p">,</span> <span class="n">routers</span><span class="o">.</span><span class="n">lo</span><span class="p">,</span> <span class="n">routers</span><span class="o">.</span><span class="n">hi</span><span class="p">)],</span>
                           <span class="s2">"Holm p"</span><span class="p">:</span> <span class="n">routers</span><span class="o">.</span><span class="n">p_holm</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">p_text</span><span class="p">)})</span>
-        <span class="p">[[</span><span class="s2">"Model"</span><span class="p">,</span> <span class="s2">"Router"</span><span class="p">,</span> <span class="s2">"n"</span><span class="p">,</span> <span class="s2">"before"</span><span class="p">,</span> <span class="s2">"mtbp"</span><span class="p">,</span> <span class="s2">"after"</span><span class="p">,</span> <span class="s2">"oracle"</span><span class="p">,</span> <span class="s2">"Gain [95% CI]"</span><span class="p">,</span> <span class="s2">"captured"</span><span class="p">,</span> <span class="s2">"to_mtbp"</span><span class="p">,</span> <span class="s2">"Holm p"</span><span class="p">]]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span>
+        <span class="p">[[</span><span class="s2">"Model"</span><span class="p">,</span> <span class="s2">"Router"</span><span class="p">,</span> <span class="s2">"n"</span><span class="p">,</span> <span class="s2">"before"</span><span class="p">,</span> <span class="s2">"mtbp"</span><span class="p">,</span> <span class="s2">"after"</span><span class="p">,</span> <span class="s2">"oracle"</span><span class="p">,</span> <span class="s2">"Gain [95% CI]"</span><span class="p">,</span> <span class="s2">"captured"</span><span class="p">,</span> <span class="s2">"to_mtbp"</span><span class="p">,</span> <span class="s2">"outcome_changed"</span><span class="p">,</span> <span class="s2">"Holm p"</span><span class="p">]]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span>
 <span class="n">display</span><span class="p">(</span><span class="n">rq3</span><span class="o">.</span><span class="n">check_saved_routers</span><span class="p">()</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
 </pre></div>
 </div>
@@ -2854,6 +2872,7 @@ the stored test routes.</p>
 <th>Gain [95% CI]</th>
 <th>captured</th>
 <th>to_mtbp</th>
+<th>outcome_changed</th>
 <th>Holm p</th>
 </tr>
 </thead>
@@ -2870,6 +2889,7 @@ the stored test routes.</p>
 <td>+0.83 [+0.21, +1.43]</td>
 <td>13.49</td>
 <td>23.04</td>
+<td>4.72</td>
 <td>0.010</td>
 </tr>
 <tr>
@@ -2884,6 +2904,7 @@ the stored test routes.</p>
 <td>+1.07 [+0.53, +1.58]</td>
 <td>17.30</td>
 <td>4.87</td>
+<td>3.42</td>
 <td>&lt;0.001</td>
 </tr>
 <tr>
@@ -2898,6 +2919,7 @@ the stored test routes.</p>
 <td>+3.14 [+2.26, +3.97]</td>
 <td>37.50</td>
 <td>41.48</td>
+<td>9.16</td>
 <td>&lt;0.001</td>
 </tr>
 <tr>
@@ -2912,6 +2934,7 @@ the stored test routes.</p>
 <td>+3.16 [+2.35, +3.97]</td>
 <td>37.76</td>
 <td>12.66</td>
+<td>8.50</td>
 <td>&lt;0.001</td>
 </tr>
 </tbody>

@@ -210,10 +210,11 @@ def hero(checked, failures):
 <p class="eyebrow"><span class="logo">বা→En</span> Master’s thesis · University of Technology Nuremberg · 2026</p>
 <h1>{words}</h1>
 <p class="lead">{esc(TITLE)}: <b>4</b> LLMs, <b>5</b> Bengali benchmarks, <b>{int(t.n.sum()):,}</b> paired DP / MTBP evaluations,
-and an open package that recomputes every reported number.</p>
+and an open package that recomputes all reproducible results from the released experiment data (BanglaMATH accuracies come from
+annotator judgments and are the exception).</p>
 <div class="cta"><a class="btn primary" href="#reproduce">Reproduce the results</a><a class="btn ghost" href="#notebook">Open the notebook ↓</a></div>
-<p class="proof"><span class="dot {"ok" if not failures else "no"}"></span><b>{checked - len(failures)} / {checked}</b> values printed in the thesis are
-reproduced by <code>verify.py</code> from the released data</p>
+<p class="proof"><span class="dot {"ok" if not failures else "no"}"></span><b>{checked - len(failures)}/{checked}</b> automated verification checks passed
+· <code>verify.py</code> on the released data</p>
 </section>"""
 
 
@@ -295,9 +296,12 @@ Questions about the Bengali language itself trail.</p>
 <p class="caption">Hover a category for the per-model differences (Table A.5).</p></div>
 {source("rq1.category_table()", ["rq1/full/*.parquet"])}
 <h3 class="minor">BanglaMATH and the cleaned sample</h3>
-<p class="body">BanglaMATH is evaluated on 50 sampled problems per model. Its answers are free text, and the BanglaMATH accuracies of
-Table 5.2 come from the judgments of the two annotators; these per-item labels are not part of the released experiment data. The released
-survey reproduces the annotator agreement of Table 5.2.</p>
+<p class="body">BanglaMATH is evaluated on 50 problems per model, sampled with a fixed seed from items whose translation contains no Bengali
+characters; generation used at most 512 new tokens and an instruction to answer in Bengali. Its answers are free text, and the BanglaMATH
+accuracies of Table 5.2 come from the judgments of the two annotators, who verified the answers themselves because the benchmark’s reference
+answers were often wrong. The accuracy of a strategy is the share of judgments in which its answer was better or tied, and the oracle is the
+share of judgments that are not “cannot assess”, both averaged over the two annotators. These per-item labels are not part of the released
+experiment data. The released survey reproduces the annotator agreement of Table 5.2.</p>
 {render(agreement)}
 <p class="caption">Table 5.2 (agreement columns) · Annotator agreement on the answers both annotators could assess, 50 sampled problems per model.</p>
 {details("Table A.1 · DP, MTBP and oracle accuracy on the full data (F) and the cleaned sample (C) of the four multiple-choice benchmarks. Claude Haiku 4.5 was evaluated on its own cleaned sample, and not on the full BnMMLU.", render(cleaned))}
@@ -365,7 +369,7 @@ similarity does not separate faithful from unfaithful translations, as even tran
 {source("rq2.human_table(), rq2.artifact_types(), rq2.roundtrip_meaning()", ["rq2/human/reviews.parquet"])}
 {details("Table 5.3 · Human evaluation of 50 translated prompts (counts).", render(human))}
 <h3 class="minor">Automatic checks on the 4,684 test prompts</h3>
-<p class="body">Only <b>{clean['total']:,}</b> multiple-choice training prompts have a clean translation (at most 5% Bengali script in stem and
+<p class="body">Only <b>{clean['total']:,}</b> multiple-choice training prompts have a clean translation (less than 5% Bengali characters in stem and
 options). Changed numbers and changed math symbols coincide with higher MTBP failure rates on DP-correct prompts, clearly for Gemma 4 12B
 ({gemma[("Numbers changed", True)]:.0f}% and {gemma[("Math symbols changed", True)]:.0f}% against {gemma[("Numbers changed", False)]:.0f}%), whereas leftover Bengali
 does not. These are associations, not causal effects. Of {rt['sample']:,} sampled round trips, {rt['generated']:,} were generated and
@@ -423,7 +427,8 @@ def rq3_section():
             x = g.loc[method]
             rows.append({"Model": MODELS[model], "Router": name, "Accuracy %": round(x.after, 2),
                          "Gain vs DP pp [95% CI]": ci(x.gain, x.lo, x.hi), "Captured oracle gain": f"{x.captured:.1f}%",
-                         "Routed to MTBP": f"{x.to_mtbp:.1f}%", "Holm p": p(x.p_holm)})
+                         "Routed to MTBP": f"{x.to_mtbp:.1f}%", "Outcome changed": f"{x.outcome_changed:.1f}%",
+                         "Holm p": p(x.p_holm)})
     values = [v for _, d in groups for v in d.values()]
     pb = table("rq3_per_benchmark")
     panes = []
@@ -453,13 +458,22 @@ def rq3_section():
     cl = table("rq3_cleaned")
     cl = cl[cl.arm.eq("Frozen reference") & cl.method.eq("pareto_tree")]
     candidates = tc[tc.Model.eq(tc.Model.iloc[0])]["Candidates evaluated"].tolist()
+    tree_cfg, forest_cfg = (rq3.load_router(next(iter(rq3.MODELS)), method) for method in ROUTERS)
     return f"""<section class="band" id="rq3">
 <p class="kicker">RQ3 · Section 5.4</p>
 <h2>A router with two questions captures up to {r.captured.max():.0f}% of the available oracle gain</h2>
 <p class="sub">{esc(RQ["rq3"])}</p>
-<p class="body">Both reference routers improve over DP for both models on the {int(r.n.iloc[0]):,} test prompts per model. The selected trees
-use only model signals: DP confidence and whether the two open models agree. All router test results are exploratory, because the test
-split was inspected in earlier work.</p>
+<p class="body">Both reference routers improve over DP for both models on the {int(r.n.iloc[0]):,} test prompts per model. All router test
+results are exploratory, because the test split was inspected in earlier work.</p>
+<p class="body"><b>Decision tree.</b> The candidate features are {len(tree_cfg["features"])}: four confidences (DP and MTBP, for the target and the
+helper model), three agreements, and the length of the Bengali prompt. The fitted rules use only confidence and agreement.
+<b>Random forest.</b> {len(forest_cfg["features"])} model signals, {forest_cfg["model"].n_estimators} trees, at least
+{forest_cfg["model"].min_samples_leaf} training prompts per leaf, and a cutoff of {forest_cfg["cut"]:.2f}.</p>
+<p class="body">The forest routes a prompt to MTBP only when the DP and MTBP answers of the target model differ; the tree has no such
+condition, so it also routes prompts on which both answers are the same, which cannot change the result. This is why the tree routes far more
+prompts to MTBP ({", ".join(f"{MODELS[m]} {r[(r.model == m) & (r.method == 'pareto_tree')].to_mtbp.iloc[0]:.1f}% vs. {r[(r.model == m) & (r.method == 'random_forest')].to_mtbp.iloc[0]:.1f}%" for m in rq3.MODELS)}),
+while the share of test prompts on which routing changes the outcome (routed to MTBP and exactly one of DP and MTBP correct) is close:
+{"; ".join(f"{MODELS[m]} tree {r[(r.model == m) & (r.method == 'pareto_tree')].outcome_changed.iloc[0]:.1f}%, forest {r[(r.model == m) & (r.method == 'random_forest')].outcome_changed.iloc[0]:.1f}%" for m in rq3.MODELS)}.</p>
 {chips([(f"{MODELS[m]} · {ROUTERS[k]}", signed(r[(r.model == m) & (r.method == k)].gain.iloc[0]) + " pp", "up") for m in rq3.MODELS for k in ROUTERS])}
 <div class="panel"><div class="panel-head"><span>Test accuracy (%)</span>{legend(["DP", "Decision tree", "Random forest", "Oracle"])}</div>
 {bar_chart(groups, ["DP", "Decision tree", "Random forest", "Oracle"], int(min(values) // 5 * 5) - 5, int(max(values) // 5 * 5) + 5, height=240)}
@@ -467,7 +481,7 @@ split was inspected in earlier work.</p>
 {source("rq3.reference_routers(), rq3.check_saved_routers()", ["rq3/reference_predictions.parquet", "rq3/models/*.joblib"])}
 {details("Table 5.5 · Reference routers on the test set. DP / MTBP / oracle accuracy is " + " and ".join(
     f"{g.before.iloc[0]:.2f} / {g.mtbp.iloc[0]:.2f} / {g.oracle.iloc[0]:.2f}% for {MODELS[m]}" for m, g in ((m, r[r.model.eq(m)]) for m in rq3.MODELS))
-    + ". Captured and To MTBP as in Equation 4.4.", render(pd.DataFrame(rows)))}
+    + ". Captured and To MTBP as in Equation 4.4. Outcome changed is the share of prompts routed to MTBP on which exactly one of DP and MTBP is correct, i.e., on which the routing decision changes the result.", render(pd.DataFrame(rows)))}
 <div class="grid2">{trees}</div>
 {source("rq3.tree_text(model), rq3.tree_leaves(model)", ["rq3/models/*_pareto_tree_model_signals.joblib", "rq3/population_features.parquet"])}
 {details("Table A.6 · Leaves of the selected decision trees on the validation set. Accuracies are in %, and Net is the change in correct answers compared with DP.", render(leaves_view))}

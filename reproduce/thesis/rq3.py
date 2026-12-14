@@ -51,7 +51,8 @@ def reference_routers():
         oracle_gain = 100 * (np.maximum(g.dp_ok, g.mt_ok) - g.dp_ok).mean()
         rows.append({"method": method, "model": model, **s, "mtbp": 100 * g.mt_ok.mean(),
                      "oracle": 100 * np.maximum(g.dp_ok, g.mt_ok).mean(), "oracle_gain": oracle_gain,
-                     "captured": 100 * s["gain"] / oracle_gain, "to_mtbp": 100 * g.route_mt.mean()})
+                     "captured": 100 * s["gain"] / oracle_gain, "to_mtbp": 100 * g.route_mt.mean(),
+                     "outcome_changed": 100 * (g.route_mt.astype(bool) & g.dp_ok.ne(g.mt_ok)).mean()})
     out = stats.holm(pd.DataFrame(rows))
     return out.sort_values(["model", "method"]).reset_index(drop=True)
 

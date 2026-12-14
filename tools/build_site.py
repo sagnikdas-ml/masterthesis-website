@@ -1,7 +1,8 @@
 import html
-import re
 import json
+import re
 import shutil
+import sys
 import zipfile
 from pathlib import Path
 
@@ -14,19 +15,49 @@ ROOT = Path(__file__).resolve().parents[1]
 REPRODUCE = ROOT / "reproduce"
 RESULTS = REPRODUCE / "results"
 PUBLIC = ROOT / "public"
+sys.path.insert(0, str(REPRODUCE))
+
+from thesis import rq1, rq3
+import verify
+
 MODELS = {"gemma4-12b": "Gemma 4 12B", "qwen3-8b": "Qwen3 8B", "tiny-aya-fire": "Tiny Aya Fire",
           "claude-haiku-4.5": "Claude Haiku 4.5"}
-BENCHMARKS = {"belebele": "Belebele", "bennumeval": "BenNumEval", "bluck": "BLUCK", "bnmmlu": "BnMMLU"}
+BENCHMARKS = {"bnmmlu": "BnMMLU", "bluck": "BLUCK", "bennumeval": "BenNumEval", "belebele": "Belebele"}
 ROUTERS = {"pareto_tree": "Decision tree", "random_forest": "Random forest"}
+COLORS = {"DP": "var(--dp)", "MTBP": "var(--mt)", "Oracle": "var(--oracle)", "Decision tree": "var(--tree)",
+          "Random forest": "var(--forest)"}
+FEATURES = {"conf_d": "DP confidence", "conf_m": "MTBP confidence", "o_agree_mt": "Gemma and Qwen agree under MTBP",
+            "o_agree_dp": "Gemma and Qwen agree under DP"}
 CODE_EXCLUDE = {"data", "results", "__pycache__", ".ipynb_checkpoints"}
+TITLE = "Evaluating Machine Translation to English for Bengali NLP with Large Language Models"
+RQ = {
+    "rq1": "Does translating a low-resource language like Bengali into English during inference improve quality of "
+           "output or reasoning?",
+    "rq2": "How much do translation errors affect the quality of final output when the prompt is routed via Machine "
+           "Translation (MT) pipeline?",
+    "rq3": "How can we develop a router which can automatically choose between Direct Prompting (DP) and "
+           "Machine-Translation Based Prompting (MTBP) inference based on the input prompt?",
+}
 
 
 def table(name):
     return pd.read_csv(RESULTS / "tables" / f"{name}.csv")
 
 
+def summary():
+    return json.loads((RESULTS / "summary.json").read_text(encoding="utf-8"))
+
+
+def esc(value):
+    return html.escape(str(value))
+
+
+def signed(value, digits=2):
+    return f"{value:+.{digits}f}".replace("-", "−")
+
+
 def ci(g, lo, hi):
-    return f"{g:+.2f} [{lo:+.2f}, {hi:+.2f}]"
+    return f"{signed(g)} [{signed(lo)}, {signed(hi)}]"
 
 
 def p(value):
@@ -34,139 +65,501 @@ def p(value):
 
 
 def render(frame, numeric=()):
-    head = "".join(f"<th>{html.escape(str(c))}</th>" for c in frame.columns)
+    head = "".join(f"<th>{esc(c)}</th>" for c in frame.columns)
     rows = []
     for record in frame.itertuples(index=False):
         cells = []
         for column, value in zip(frame.columns, record):
-            text = value if isinstance(value, str) and value.startswith("&") else html.escape(str(value))
+            text = value if isinstance(value, str) and value.startswith("&") else esc(value)
             cls = ' class="num"' if column in numeric or isinstance(value, (int, float)) else ""
             cells.append(f"<td{cls}>{text}</td>")
         rows.append("<tr>" + "".join(cells) + "</tr>")
     return f'<div class="scroll"><table><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
 
 
-def figure(name, caption):
-    return (f'<figure><a href="figures/{name}.svg"><img src="figures/{name}.png" alt="{html.escape(caption)}" loading="lazy"></a>'
-            f"<figcaption>{html.escape(caption)}</figcaption></figure>")
+def details(label, content):
+    return f'<details class="more"><summary>{label}</summary>{content}</details>'
+
+
+def source(call, files):
+    names = " ".join(f"<code>{esc(f)}</code>" for f in files)
+    return f'<p class="source"><span>Computed by</span> <code>{esc(call)}</code> <span>from</span> {names}</p>'
+
+
+def thesis_figure(name, label, caption):
+    return (f'<figure class="paper"><a href="figures/{name}.svg" target="_blank" rel="noopener" title="Open vector figure">'
+            f'<img src="figures/{name}.png" alt="{esc(caption)}" loading="lazy"></a>'
+            f'<figcaption><span class="tag">Thesis · {esc(label)}</span>{esc(caption)}'
+            f'<span class="zoom">Click to open SVG</span></figcaption></figure>')
+
+
+def chips(items):
+    return '<div class="chips">' + "".join(
+        f'<div class="chip"><span class="chip-label">{esc(a)}</span><span class="chip-value {c}">{b}</span></div>'
+        for a, b, c in items) + "</div>"
+
+
+def legend(names, labels=None):
+    labels = labels or names
+    return '<div class="legend">' + "".join(
+        f'<span><i style="background:{COLORS[n]}"></i>{esc(t)}</span>' for n, t in zip(names, labels)) + "</div>"
+
+
+def bar_chart(groups, series, low=0, high=100, unit="%", height=260):
+    width, left, bottom, top = 1100, 44, 34, 12
+    inner_w, inner_h = width - left - 8, height - bottom - top
+    scale = lambda v: top + inner_h * (1 - (v - low) / (high - low))
+    parts = []
+    step = 5 if high - low <= 30 else 10 if high - low <= 60 else 25
+    for value in range(int(low), int(high) + 1, step):
+        y = scale(value)
+        parts.append(f'<line class="grid" x1="{left}" x2="{width - 8}" y1="{y:.1f}" y2="{y:.1f}"/>'
+                     f'<text class="axis" x="{left - 8}" y="{y + 4:.1f}" text-anchor="end">{value:g}</text>')
+    slot = inner_w / len(groups)
+    bar = min(28, slot * .8 / len(series))
+    for g, (label, values) in enumerate(groups):
+        x0 = left + slot * g + (slot - bar * len(series)) / 2
+        for s, name in enumerate(series):
+            value = values.get(name)
+            if value is None or pd.isna(value):
+                continue
+            y = scale(value)
+            parts.append(f'<rect class="bar" data-tip="{esc(label)} · {esc(name)}: {value:.2f}{unit}" x="{x0 + s * bar:.1f}" '
+                         f'y="{y:.1f}" width="{bar - 3:.1f}" height="{scale(low) - y:.1f}" rx="3" fill="{COLORS[name]}"/>')
+        parts.append(f'<text class="label" x="{left + slot * (g + .5):.1f}" y="{height - 10}" text-anchor="middle">{esc(label)}</text>')
+    return f'<svg class="chart" viewBox="0 0 {width} {height}" role="img">{"".join(parts)}</svg>'
+
+
+def dot_chart(rows, low, high, width=1100, left=320, signs=True):
+    row_h, top = 28, 22
+    height = top + row_h * len(rows) + 30
+    scale = lambda v: left + (width - left - 20) * (v - low) / (high - low)
+    parts = []
+    span = high - low
+    tick = 10 if span > 40 else 5 if span > 20 else 2
+    value = (int(low / tick) - 1) * tick
+    while value <= high:
+        if value >= low:
+            x = scale(value)
+            parts.append(f'<line class="{"zero" if value == 0 else "grid"}" x1="{x:.1f}" x2="{x:.1f}" y1="{top - 8}" y2="{height - 26}"/>'
+                         f'<text class="axis" x="{x:.1f}" y="{height - 8}" text-anchor="middle">{(signed(value, 0) if signs else f"{value:g}") if value else "0"}</text>')
+        value += tick
+    for i, row in enumerate(rows):
+        y = top + row_h * i + row_h / 2
+        parts.append(f'<text class="label" x="{left - 14}" y="{y + 4:.1f}" text-anchor="end">{esc(row["label"])}</text>')
+        for k, point in enumerate(row["points"]):
+            yy = y + (k - (len(row["points"]) - 1) / 2) * 9
+            x, a, b = scale(point["value"]), scale(max(low, point["lo"])), scale(min(high, point["hi"]))
+            fill = point["color"] if point.get("solid", True) else "var(--panel)"
+            parts.append(f'<g class="pt" data-tip="{esc(point["tip"])}"><rect x="{left - 290}" y="{yy - 5:.1f}" width="{width}" height="10" fill="transparent"/>'
+                         f'<line x1="{a:.1f}" x2="{b:.1f}" y1="{yy:.1f}" y2="{yy:.1f}" stroke="{point["color"]}" stroke-width="2"/>'
+                         f'<circle cx="{x:.1f}" cy="{yy:.1f}" r="5" fill="{fill}" stroke="{point["color"]}" stroke-width="2"/></g>')
+    return f'<svg class="chart" viewBox="0 0 {width} {height}" role="img">{"".join(parts)}</svg>'
+
+
+def tabs(name, panes):
+    buttons = "".join(f'<button class="tab{" on" if i == 0 else ""}" data-group="{name}" data-pane="{name}-{i}">{esc(label)}</button>'
+                      for i, (label, _) in enumerate(panes))
+    bodies = "".join(f'<div class="pane{" on" if i == 0 else ""}" id="{name}-{i}">{body}</div>' for i, (_, body) in enumerate(panes))
+    return f'<div class="tabs">{buttons}</div>{bodies}'
+
+
+def examples():
+    columns = ["direct_prompt_bn", "translated_prompt_en", "gold_answer", "direct_prediction", "sarvam_prediction"]
+    picks = []
+    for benchmark in ["bluck", "bennumeval", "belebele"]:
+        frames = []
+        for model in rq1.MODELS:
+            frame, _ = rq1.valid_pairs(rq1.load_run(model, benchmark, extra=columns))
+            frames.append(frame[["sample_id", "dp", "mt"] + columns].assign(model=model))
+        items = pd.concat(frames)
+        items = items[items.groupby("sample_id").model.transform("nunique").eq(len(rq1.MODELS))]
+        outcome = items.groupby("sample_id").agg(dp=("dp", "sum"), mt=("mt", "sum"))
+        for kind, rule in [("rescue", outcome.dp.eq(0) & outcome.mt.eq(len(rq1.MODELS))),
+                           ("harm", outcome.dp.eq(len(rq1.MODELS)) & outcome.mt.eq(0))]:
+            chosen = items[items.sample_id.isin(outcome.index[rule])].copy()
+            chosen["length"] = chosen.direct_prompt_bn.str.len()
+            first = chosen.sort_values(["length", "sample_id"]).sample_id.iloc[0]
+            picks.append((benchmark, kind, items[items.sample_id.eq(first)], int(rule.sum()), len(outcome)))
+    return picks
+
+
+def example_card(benchmark, kind, item, count, total):
+    first = item.iloc[0]
+    models = "".join(
+        f'<div class="mcard {kind}"><div class="mname">{esc(MODELS[r.model])}</div>'
+        f'<div class="ans"><span>DP</span><b>{esc(r.direct_prediction or "–")}</b><em class="{"ok" if r.dp else "no"}">{"✓" if r.dp else "✗"}</em></div>'
+        f'<div class="ans"><span>MTBP</span><b>{esc(r.sarvam_prediction or "–")}</b><em class="{"ok" if r.mt else "no"}">{"✓" if r.mt else "✗"}</em></div></div>'
+        for r in item.itertuples())
+    word = "MTBP rescues the prompt" if kind == "rescue" else "MTBP breaks the prompt"
+    return f"""<div class="example">
+<div class="ex-text">
+<p class="ex-meta">{esc(BENCHMARKS[benchmark])} · <code>{esc(first.sample_id)}</code> · gold answer <b>{esc(first.gold_answer)}</b></p>
+<div class="prompt-pair"><div><span class="lang">Bengali prompt · DP</span><pre lang="bn">{esc(first.direct_prompt_bn)}</pre></div>
+<div><span class="lang">Sarvam translation · MTBP</span><pre>{esc(first.translated_prompt_en)}</pre></div></div>
+</div>
+<div class="ex-models"><p class="ex-rule"><b>{word}</b> for all four models on {count} of {total:,} {esc(BENCHMARKS[benchmark])} items answered by every model. Shown: the shortest of them.</p>
+<div class="mgrid">{models}</div></div>
+</div>"""
+
+
+def hero(checked, failures):
+    t = table("rq1_benchmarks")
+    words = "".join(f'<span style="--i:{i}">{w}</span> ' for i, w in enumerate("When should an LLM read Bengali in English?".split()))
+    return f"""<section class="hero" id="overview">
+<p class="eyebrow"><span class="logo">বা→En</span> Master’s thesis · University of Technology Nuremberg · 2026</p>
+<h1>{words}</h1>
+<p class="lead">{esc(TITLE)}: <b>4</b> LLMs, <b>5</b> Bengali benchmarks, <b>{int(t.n.sum()):,}</b> paired DP / MTBP evaluations,
+and an open package that recomputes every reported number.</p>
+<div class="cta"><a class="btn primary" href="#reproduce">Reproduce the results</a><a class="btn ghost" href="#notebook">Open the notebook ↓</a></div>
+<p class="proof"><span class="dot {"ok" if not failures else "no"}"></span><b>{checked - len(failures)} / {checked}</b> values printed in the thesis are
+reproduced by <code>verify.py</code> from the released data</p>
+</section>"""
+
+
+def explorer():
+    panes = [(f"{BENCHMARKS[b]} · {k}", example_card(b, k, i, c, n)) for b, k, i, c, n in examples()]
+    return f"""<section class="band" id="example">
+<p class="kicker">One prompt, two routes</p>
+<h2>DP and MTBP fail on different prompts</h2>
+<p class="sub">The same question asked in Bengali (DP) and after Sarvam Translate into English (MTBP), answered by the same four models.
+The examples are selected from the full data by a fixed rule, not by hand.</p>
+<div class="panel">{tabs("ex", panes)}</div>
+</section>"""
+
+
+def measures():
+    cards = [("01", "rq1", "Complementarity", "DP versus MTBP versus the per-prompt oracle on four full benchmarks and BanglaMATH."),
+             ("02", "rq2", "Translation errors", "Human review of 50 prompts, automatic checks, round trips and controlled edits."),
+             ("03", "rq3", "Learned routing", "Interpretable decision-tree and random-forest routers, ablations and prompt-only routers.")]
+    body = "".join(f"""<a class="card" href="#{rq}"><div class="card-top"><span class="num">{n}</span><span class="badge">Reproduced</span></div>
+<p class="card-kicker">{rq.upper()} · {esc(kind)}</p><h3>{esc(RQ[rq])}</h3><p>{esc(text)}</p></a>""" for n, rq, kind, text in cards)
+    return f'<section class="band" id="questions"><p class="kicker">What the thesis asks</p><h2>Three research questions</h2><div class="cards">{body}</div></section>'
 
 
 def rq1_section():
     t = table("rq1_benchmarks")
+    panes = []
+    for benchmark, name in BENCHMARKS.items():
+        part = t[t.benchmark.eq(benchmark)]
+        groups = [(MODELS[r.model], {"DP": r.dp, "MTBP": r.mtbp, "Oracle": r.oracle}) for r in part.itertuples()]
+        panes.append((name, bar_chart(groups, ["DP", "MTBP", "Oracle"])))
     view = pd.DataFrame({
-        "Benchmark": t.benchmark.map(BENCHMARKS), "Model": t.model.map(MODELS), "n": t.n,
-        "DP %": t.dp.round(2), "MTBP %": t.mtbp.round(2), "Oracle %": t.oracle.round(2),
-        "MTBP−DP pp [95% CI]": [ci(*v) for v in zip(t.mtbp_minus_dp, t.ci_low, t.ci_high)],
-        "Holm p": t.p_holm.map(p), "Rescues": t.rescues, "Harms": t.harms,
-    }).sort_values(["Benchmark", "Model"])
+        "Model": t.model.map(MODELS), "Benchmark": t.benchmark.map(BENCHMARKS), "n": t.n.map("{:,}".format),
+        "DP %": t.dp.round(2), "MTBP %": t.mtbp.round(2),
+        "ΔMTBP−DP pp [95% CI]": [ci(*v) for v in zip(t.mtbp_minus_dp, t.ci_low, t.ci_high)],
+        "Rescues / harms": [f"{a:,} / {b:,}" for a, b in zip(t.rescues, t.harms)],
+        "Oracle gain pp": t.available_gain.map(signed), "Holm p": t.p_holm.map(p)})
+    best, worst = t.loc[t.mtbp_minus_dp.idxmax()], t.loc[t.mtbp_minus_dp.idxmin()]
     c = table("rq1_categories")
     c = c[c.eligible].sort_values("delta", ascending=False)
-    cats = pd.DataFrame({"Category": c.family, "Distinct items": c.distinct_items_valid, "Models": c.models,
-                         "Balanced DP %": c.dp.round(2), "Balanced MTBP %": c.mt.round(2),
-                         "MTBP−DP pp": c.delta.round(2), "Models favouring MTBP / DP":
-                         [f"{a} / {b}" for a, b in zip(c.models_favour_mtbp, c.models_favour_dp)]})
+    per_model = table("rq1_categories_per_model").set_index("family")
+    rows = []
+    for r in c.itertuples():
+        tip = "; ".join(f"{MODELS[m]} {signed(per_model.loc[r.family, m])}" for m in MODELS if pd.notna(per_model.loc[r.family, m]))
+        rows.append({"label": r.family, "points": [{"value": r.delta, "lo": min(0, r.delta), "hi": max(0, r.delta),
+                                                     "color": "var(--mt)" if r.delta > 0 else "var(--dp)",
+                                                     "tip": f"{r.family}: balanced {signed(r.delta)} pp ({tip})"}]})
+    favour = {m: (int((per_model.loc[c.family, m] > 0).sum()), int(per_model.loc[c.family, m].notna().sum())) for m in MODELS}
     a = table("banglamath_agreement")
-    agreement = pd.DataFrame({"Model": a.model.map(MODELS), "Overlap": a.overlap, "Assessable": a.assessable_overlap,
-                              "Exact agreement %": a.exact_agreement.round(2), "Cohen κ": a.cohen_kappa.round(3)})
-    significant = int((t.p_holm < .05).sum())
-    return f"""
-<section id="rq1"><h2>RQ1 · Does translating Bengali into English during inference improve the output?</h2>
-<p>Each model answers every benchmark item twice: directly in Bengali (DP) and after Sarvam Translate has turned the prompt into English (MTBP).
-The oracle picks whichever answer is correct. {significant} of {len(t)} MTBP−DP differences are significant after Holm adjustment
-(source-cluster bootstrap CIs, exact McNemar tests on one item per source).</p>
-{figure("fig5_1_oracle_vs_dp", "Figure 5.1 – DP, MTBP and oracle accuracy per benchmark and model (full data).")}
-<details open><summary>Tables 5.1–5.4: full-benchmark results</summary>{render(view)}</details>
-<h3>Harmonised prompt categories (Section 5.2)</h3>
-{figure("fig5_2_categories", "Figure 5.2 – Balanced MTBP−DP difference per harmonised category; markers show single models.")}
-<details><summary>Eligible categories (≥100 distinct items, ≥3 models)</summary>{render(cats)}</details>
-<h3>BanglaMATH annotator agreement (Table 5.6)</h3>{render(agreement)}
-<p class="note">Table 5.5 (BanglaMATH correctness percentages) comes from annotator correctness judgements that are not part of the released survey
-export; the released survey contains the blinded pairwise DP-vs-MTBP preferences used for Table 5.6.</p>
+    agreement = pd.DataFrame({"Model": a.model.map(MODELS), "Assessable n": a.assessable_overlap,
+                              "Exact agreement %": a.exact_agreement.round(2), "Cohen’s κ": a.cohen_kappa.round(3)})
+    cl = table("appendix_cleaned_rq1")
+    cleaned = pd.DataFrame({"Model": cl.model.map(MODELS), "Benchmark": cl.benchmark.map(BENCHMARKS), "n": cl.n,
+                            "DP %": cl.dp.round(2), "MTBP %": cl.mtbp.round(2), "Oracle %": cl.oracle.round(2),
+                            "Oracle gain pp": cl.available_gain.map(signed)})
+    return f"""<section class="band" id="rq1">
+<p class="kicker">RQ1 · Sections 5.1–5.2</p>
+<h2>The oracle exceeds DP in all {len(t)} model–benchmark combinations</h2>
+<p class="sub">{esc(RQ["rq1"])}</p>
+<p class="body">The oracle gain over DP ranges from <b>{signed(t.available_gain.min())}</b> to <b>{signed(t.available_gain.max())} pp</b>, because MTBP
+rescues a substantial set of prompts everywhere. MTBP alone depends on the model, from <b>{signed(worst.mtbp_minus_dp)} pp</b>
+({esc(MODELS[worst.model])}, {esc(BENCHMARKS[worst.benchmark])}) to <b>{signed(best.mtbp_minus_dp)} pp</b> ({esc(MODELS[best.model])},
+{esc(BENCHMARKS[best.benchmark])}); {int(t.significant.sum())} of {len(t)} differences are Holm-significant.</p>
+{chips([("Oracle gain, smallest", signed(t.available_gain.min()) + " pp", "up"), ("Oracle gain, largest", signed(t.available_gain.max()) + " pp", "up"),
+        ("Largest MTBP loss", signed(worst.mtbp_minus_dp) + " pp", "down"), ("Largest MTBP gain", signed(best.mtbp_minus_dp) + " pp", "up")])}
+<div class="panel"><div class="panel-head"><span>Accuracy per benchmark, full data (%)</span>{legend(["DP", "MTBP", "Oracle"])}</div>
+{tabs("rq1", panes)}
+<p class="caption">Hover a bar for the exact value. Claude Haiku 4.5 was not run on the full BnMMLU.</p></div>
+{source('rq1.benchmark_table("full")', ["rq1/full/*.parquet"])}
+{details("Table 5.1 / A.4 · paired differences, rescues, harms and Holm-adjusted McNemar tests", render(view))}
+{thesis_figure("fig5_1_oracle_vs_dp", "Figure 5.1", "DP, MTBP and oracle accuracy per benchmark and model.")}
+<h3 class="minor">Which prompt categories favour MTBP?</h3>
+<p class="body">Of {len(c)} eligible harmonized categories, {int((c.delta > 0).sum())} favour MTBP and {int((c.delta < 0).sum())} favour DP on the
+balanced mean. Counted per model, MTBP is better in {", ".join(f"{x} of {y} categories for {MODELS[m]}" for m, (x, y) in favour.items())}.
+Questions about the Bengali language itself trail.</p>
+<div class="panel"><div class="panel-head"><span>Balanced ΔMTBP−DP per category (pp)</span>{legend(["MTBP", "DP"], ["favours MTBP", "favours DP"])}</div>
+{dot_chart(rows, -20, 15)}
+<p class="caption">Hover a category for the per-model differences (Table A.5).</p></div>
+{source("rq1.category_table()", ["rq1/full/*.parquet"])}
+<h3 class="minor">BanglaMATH and the cleaned sample</h3>
+<p class="body">BanglaMATH answers are free text and were judged by two annotators. The released survey reproduces their agreement
+(Table 5.2); the per-response correctness labels behind the BanglaMATH accuracies are not part of the released data.</p>
+{render(agreement)}
+{details("Table A.1 · historical cleaned sample (a different population; not comparable with the full data)", render(cleaned))}
 </section>"""
 
 
 def rq2_section():
-    summary = json.loads((RESULTS / "summary.json").read_text(encoding="utf-8"))
-    h = table("rq2_human")
-    human = pd.DataFrame({"Assessment": h["item"], "Judgement": h.judgement, "Reviewer 1": h["Reviewer 1"], "Reviewer 2": h["Reviewer 2"]})
-    i = table("rq2_interventions")
-    interventions = pd.DataFrame({"Model": i.model.map(MODELS), "Edit": i.label, "n": i.n,
-                                  "Original %": i.before.round(2), "Edited %": i.after.round(2),
-                                  "Effect pp [95% CI]": [ci(*v) for v in zip(i.gain, i.lo, i.hi)],
-                                  "Rescues": i.rescues, "Harms": i.harms, "Holm p": i.p_holm.map(p)})
-    m = table("rq2_language_mix")
-    mix = pd.DataFrame({"Model": m.model.map(MODELS), "Change": m.label, "n": m.n,
-                        "Effect pp [95% CI]": [ci(*v) for v in zip(m.gain, m.lo, m.hi)], "Rescues": m.rescues, "Harms": m.harms})
-    x = table("rq2_complexity")
-    x = x[x.groupby(["model", "measurement"]).bucket.transform(lambda b: b.isin([b.min(), b.max()]))]
-    complexity = pd.DataFrame({"Model": x.model.map(MODELS), "Measurement": x.measurement, "Training bin": x.bin, "n": x.n,
-                               "MTBP−DP pp [95% CI]": [ci(*v) for v in zip(x.gain, x.lo, x.hi)]})
-    rt = summary["rq2_roundtrip"]
-    return f"""
-<section id="rq2"><h2>RQ2 · How much do translation errors affect the final output?</h2>
-<h3>Human evaluation of 50 translated prompts (Table 5.7)</h3>
-<p>Reviewer 1 is the primary reference. Exact agreement on meaning preservation: {summary['rq2_meaning_agreement']:.0f}%.
-Artifact tags can co-occur.</p>{render(human)}
-<h3>Controlled artifact experiments (Figure 5.3)</h3>
-<p>750 clean training prompts edited one way at a time; effect = edited MTBP − original MTBP on the same items (Holm over 18 comparisons,
-including the two instruction-language controls).</p>
-{figure("fig5_3_interventions", "Figure 5.3 – Effect of controlled translation edits on MTBP accuracy.")}
-<details><summary>All 18 comparisons</summary>{render(interventions)}</details>
-<h3>Untranslated Bengali restored inside English prompts</h3>{render(mix)}
-<h3>Surface complexity (validation associations, Section 5.3.2)</h3>
-<details><summary>Lowest and highest training-defined bins</summary>{render(complexity)}</details>
-<p>Round-trip translation: {rt['sample']:,} sampled prompts, {rt['generated']:,} back-translations, {rt['usable']:,} usable for lexical comparison
-({rt['not_bengali']:,} not predominantly Bengali, {rt['empty_stems']:,} empty stems).</p>
+    s = summary()
+    human = table("rq2_human").rename(columns={"item": "Rubric item", "judgement": "Judgement", "Reviewer 1": "Annotator 1",
+                                               "Reviewer 2": "Annotator 2"})
+    art = table("rq2_artifact_types")
+    bars = "".join(f'<div class="hrow"><span class="hlabel">{esc(r.artifact)}</span><span class="track"><i style="width:{100 * r.prompts / r.of:.1f}%"'
+                   f'{" class=muted" if r.artifact.startswith("No ") else ""}></i></span><b>{r.prompts}/{r.of}</b></div>' for r in art.itertuples())
+    pat = table("rq2_automatic_patterns")
+    prow = []
+    for label in ["Numbers changed", "Math symbols changed", "Bengali text in MT"]:
+        for model in ["gemma4-12b", "qwen3-8b"]:
+            g = pat[pat.pattern.eq(label) & pat.model.eq(model)].set_index("present")
+            prow.append({"label": f"{label} · {MODELS[model]}", "points": [
+                {"value": g.loc[present, "fail_rate"], "lo": g.loc[present, "lo"], "hi": g.loc[present, "hi"],
+                 "color": "var(--mt)" if present else "var(--dp)",
+                 "tip": f"{'with' if present else 'without'} pattern: {g.loc[present, 'fail_rate']:.1f}% of {int(g.loc[present, 'dp_correct']):,} DP-correct prompts"}
+                for present in [True, False]]})
+    gemma = pat[pat.model.eq("gemma4-12b") & pat.pattern.isin(["Numbers changed", "Math symbols changed"])].set_index(["pattern", "present"]).fail_rate
+    rt, det, clean = s["rq2_roundtrip"], s["rq2_roundtrip_detection"], s["rq2_clean_translation_items"]
+    meaning = table("rq2_roundtrip_meaning").set_index("reviewer1_meaning_preservation")
+    peak = meaning.to_numpy().max()
+    grid = "<tr><th>forward ↓ / round trip →</th>" + "".join(f"<th>{esc(x.replace('_', ' '))}</th>" for x in meaning.columns) + "</tr>" + "".join(
+        f"<tr><th>{esc(i.replace('_', ' '))}</th>" + "".join(f'<td class="heat" style="--a:{v / peak:.2f}">{v}</td>' for v in row) + "</tr>"
+        for i, row in zip(meaning.index, meaning.to_numpy()))
+    it = table("rq2_interventions")
+    labels = dict(zip(it.variant, it.label))
+    irows = []
+    for variant in ["drop_25", "drop_10", "corrupt_number", "strip_symbols", "pad_1p5x", "pad_2x", "preamble_meta"]:
+        points = []
+        for model, color in [("gemma4-12b", "var(--gemma)"), ("qwen3-8b", "var(--qwen)")]:
+            r = it[it.variant.eq(variant) & it.model.eq(model)].iloc[0]
+            points.append({"value": r.gain, "lo": r.lo, "hi": r.hi, "color": color, "solid": r.p_holm < .05,
+                           "tip": f"{MODELS[model]}: {ci(r.gain, r.lo, r.hi)} pp, n = {r.n}, Holm p = {p(r.p_holm).replace('&lt;', '<')}"})
+        irows.append({"label": labels[variant], "points": points})
+    lm = table("rq2_language_mix")
+    lm = lm[lm.benchmark.eq("ALL")]
+    lm_view = pd.DataFrame({"Model": lm.model.map(MODELS), "Edit": lm.label, "n": lm.n,
+                            "Effect pp [95% CI]": [ci(*v) for v in zip(lm.gain, lm.lo, lm.hi)]})
+    iview = pd.DataFrame({"Model": it.model.map(MODELS), "Edit": it.label, "n": it.n, "Original %": it.before.round(2),
+                          "Edited %": it.after.round(2), "Effect pp [95% CI]": [ci(*v) for v in zip(it.gain, it.lo, it.hi)],
+                          "Rescued / harmed": [f"{a} / {b}" for a, b in zip(it.rescues, it.harms)], "Holm p": it.p_holm.map(p)})
+    d25 = it[it.variant.eq("drop_25")].set_index("model").gain
+    untranslated = int(art.set_index("artifact").prompts["Untranslated text"])
+    return f"""<section class="band alt" id="rq2">
+<p class="kicker">RQ2 · Section 5.3</p>
+<h2>Untranslated text is the most frequent artifact; deleted content is the most harmful</h2>
+<p class="sub">{esc(RQ["rq2"])}</p>
+{chips([("Untranslated text", f"{untranslated} / {int(art['of'].iloc[0])} prompts", "warn"), ("Annotator agreement on meaning", f"{s['rq2_meaning_agreement']:.0f}%", ""),
+        ("Delete 25% of words · Gemma", signed(d25["gemma4-12b"]) + " pp", "down"), ("Delete 25% of words · Qwen", signed(d25["qwen3-8b"]) + " pp", "down")])}
+<div class="grid2">
+<div class="panel"><div class="panel-head"><span>Human review: artifact types (Annotator 1)</span></div><div class="hbars">{bars}</div>
+<p class="caption">50 reviewed prompts; one prompt can carry several tags.</p></div>
+<div class="panel"><div class="panel-head"><span>Forward versus round-trip meaning (Annotator 1)</span></div>
+<table class="matrix">{grid}</table>
+<p class="caption">Changed forward translations often come back as preserved. Round-trip chrF separates changed from faithful
+translations with AUC <b>{det['auc']:.2f}</b> on the {det['n']} reviewed prompts that have a round trip.</p></div>
+</div>
+{source("rq2.human_table(), rq2.artifact_types(), rq2.roundtrip_meaning(), rq2.roundtrip_detection()", ["rq2/human/reviews.parquet", "rq2/roundtrip/*.parquet"])}
+{details("Table 5.3 · both annotators", render(human))}
+<h3 class="minor">Automatic checks on the 4,684 test prompts</h3>
+<p class="body">Only <b>{clean['total']:,}</b> multiple-choice training prompts have a clean translation (at most 5% Bengali script in stem and
+options). Changed numbers and changed math symbols coincide with higher MTBP failure rates on DP-correct prompts, clearly for Gemma 4 12B
+({gemma[("Numbers changed", True)]:.0f}% and {gemma[("Math symbols changed", True)]:.0f}% against {gemma[("Numbers changed", False)]:.0f}%), whereas leftover Bengali
+does not. These are associations, not causal effects. Of {rt['sample']:,} sampled round trips, {rt['generated']:,} were generated and
+{rt['usable']:,} are usable.</p>
+<div class="panel"><div class="panel-head"><span>MTBP fails among DP-correct prompts (%), Wilson 95% CI</span>{legend(["MTBP", "DP"], ["pattern present", "pattern absent"])}</div>
+{dot_chart(prow, 0, 60, signs=False)}</div>
+{source("rq2.automatic_patterns(), rq2.clean_translation_count(), rq2.roundtrip()", ["rq3/population_prompts.parquet", "rq3/population_features.parquet"])}
+<h3 class="minor">Controlled translation errors</h3>
+<p class="body">750 clean training prompts were edited one way at a time and scored again; the effect is edited minus original MTBP accuracy on the
+same prompts. Only content deletion shows a clear harm that grows with the amount deleted.</p>
+<div class="panel"><div class="panel-head"><span>Effect on MTBP accuracy (pp), 95% CI · filled marker: Holm p &lt; 0.05</span>
+<div class="legend"><span><i style="background:var(--gemma)"></i>Gemma 4 12B</span><span><i style="background:var(--qwen)"></i>Qwen3 8B</span></div></div>
+{dot_chart(irows, 2 * (min(pt["lo"] for row in irows for pt in row["points"]) // 2), 2 * (max(pt["hi"] for row in irows for pt in row["points"]) // 2 + 1))}</div>
+{source("rq2.interventions(), rq2.language_mix()", ["rq2/interventions/*.parquet", "rq2/language_mix/*.parquet"])}
+{details("Figure 5.7 data · all edits, plus restoring the Bengali stem or options", render(iview) + render(lm_view))}
+{thesis_figure("fig5_7_interventions", "Figure 5.7", "Controlled translation errors: accuracy, paired effect and harmed or rescued questions.")}
 </section>"""
+
+
+def tree_html(text):
+    lines = [line for line in text.splitlines() if line.strip()]
+
+    def parse(i):
+        line = lines[i]
+        if "class:" in line:
+            label = "MTBP" if line.split("class:")[1].strip() == "1" else "DP"
+            return f'<div class="leaf {label.lower()}">{label}</div>', i + 1
+        match = re.search(r"--- (\w+) <= ([\d.]+)", line)
+        feature, value = match.group(1), float(match.group(2))
+        yes, j = parse(i + 1)
+        no, k = parse(j + 1)
+        if yes == no:
+            return yes, k
+        name = FEATURES.get(feature, feature)
+        if value == .5:
+            question, yes, no = f"{name}?", no, yes
+        else:
+            question = f"{name} ≤ {value:.3f}?"
+        return (f'<div class="node"><div class="q">{esc(question)}</div><div class="kids"><div><span>yes</span>{yes}</div>'
+                f'<div><span>no</span>{no}</div></div></div>'), k
+
+    return parse(0)[0]
 
 
 def rq3_section():
-    summary = json.loads((RESULTS / "summary.json").read_text(encoding="utf-8"))
-    s = table("rq3_split")
+    s = summary()
     r = table("rq3_reference_routers")
-    routers = pd.DataFrame({"Model": r.model.map(MODELS), "Router": r.method.map(ROUTERS), "DP %": r.before.round(2),
-                            "MTBP %": r.mtbp.round(2), "Router %": r.after.round(2), "Oracle %": r.oracle.round(2),
-                            "Gain vs DP pp [95% CI]": [ci(*v) for v in zip(r.gain, r.lo, r.hi)],
-                            "Captured %": r.captured.round(1), "To MTBP %": r.to_mtbp.round(1), "Holm p": r.p_holm.map(p)})
-    b = table("rq3_per_benchmark")
-    bench = pd.DataFrame({"Model": b.model.map(MODELS), "Benchmark": b.benchmark.map(BENCHMARKS), "n": b.n, "DP": b.dp.round(2),
-                          "MTBP": b.mtbp.round(2), "Tree": b.tree.round(2), "Forest": b.forest.round(2), "Oracle": b.oracle.round(2)})
+    groups, rows = [], []
+    for model in rq3.MODELS:
+        g = r[r.model.eq(model)].set_index("method")
+        groups.append((MODELS[model], {"DP": g.before.iloc[0], "Decision tree": g.loc["pareto_tree", "after"],
+                                       "Random forest": g.loc["random_forest", "after"], "Oracle": g.oracle.iloc[0]}))
+        for method, name in ROUTERS.items():
+            x = g.loc[method]
+            rows.append({"Model": MODELS[model], "Router": name, "Accuracy %": round(x.after, 2),
+                         "Gain vs DP pp [95% CI]": ci(x.gain, x.lo, x.hi), "Captured oracle gain": f"{x.captured:.1f}%",
+                         "Routed to MTBP": f"{x.to_mtbp:.1f}%", "Holm p": p(x.p_holm)})
+    values = [v for _, d in groups for v in d.values()]
+    pb = table("rq3_per_benchmark")
+    panes = []
+    for model in rq3.MODELS:
+        part = pb[pb.model.eq(model)]
+        bgroups = [(f"{BENCHMARKS[x.benchmark]} (n={x.n:,})", {"DP": x.dp, "Decision tree": x.tree, "Random forest": x.forest,
+                                                               "Oracle": x.oracle}) for x in part.itertuples()]
+        panes.append((MODELS[model], bar_chart(bgroups, ["DP", "Decision tree", "Random forest", "Oracle"], 20, 100)))
+    routed = s["rq3_routed"]
+    trees = "".join(f'<div class="panel tree-card"><div class="panel-head"><span>{esc(MODELS[m])} · selected decision tree</span></div>'
+                    f'<div class="tree">{tree_html(s["rq3_tree_rules"][m])}</div>'
+                    f'<p class="caption">Validation: {routed[m]["routed"]:,} prompts sent to MTBP, {routed[m]["rescues"]} rescued, '
+                    f'{routed[m]["harms"]} harmed (net {signed(routed[m]["net"], 0)}). The helper model only informs the decision; '
+                    f'the answer is always the target model’s.</p></div>' for m in rq3.MODELS)
+    leaves = table("rq3_tree_leaves")
+    leaves_view = pd.DataFrame({"Model": leaves.model.map(MODELS), "Leaf": leaves.leaf, "Choice": leaves.route, "n": leaves.n,
+                                "DP %": leaves.dp.round(2), "MTBP %": leaves.mtbp.round(2), "Rescues": leaves.rescues, "Harms": leaves.harms})
+    ff = table("rq3_feature_families").rename(columns={"Gemma gain (pp) [95% CI]": "Gemma 4 12B pp [95% CI]",
+                                                       "Qwen gain (pp) [95% CI]": "Qwen3 8B pp [95% CI]"})
     po = table("rq3_prompt_only")
-    prompt = pd.DataFrame({"Model": po.model.map(MODELS), "Inputs": po.regime.map({"bn_only": "BN-only", "bn_en": "BN+EN"}),
-                           "Router": po.method.map(ROUTERS), "Gain vs DP pp [95% CI]": [ci(*v) for v in zip(po.gain, po.lo, po.hi)],
-                           "To MTBP %": po.to_mtbp.round(1), "Validation-selected": po.validation_selected.map({True: "yes", False: ""})})
+    po_view = pd.DataFrame({"Model": po.model.map(MODELS), "Input": po.regime.map({"bn_only": "Bengali only", "bn_en": "Bengali + English"}),
+                            "Router": po.method.map(ROUTERS), "Gain vs DP pp [95% CI]": [ci(*v) for v in zip(po.gain, po.lo, po.hi)],
+                            "Validation-selected": po.validation_selected.map({True: "yes", False: ""})})
+    tc = table("rq3_tree_controls")
+    cuts = table("rq3_task_cutoffs")
+    cuts = cuts[cuts.before_arm.eq("reference") & cuts.after_arm.eq("task_cutoffs")]
     cl = table("rq3_cleaned")
-    cleaned = pd.DataFrame({"Model": cl.model.map(MODELS), "Router": cl.method.map(ROUTERS), "Arm (validation-selected)": cl.arm,
-                            "n": cl.n, "Gain vs DP pp [95% CI]": [ci(*v) for v in zip(cl.gain, cl.lo, cl.hi)]})
-    check = table("rq3_saved_router_check").dropna(subset=["matches_stored_routes"])
-    matched = bool(check.matches_stored_routes.astype(bool).all())
-    rules = "".join(f"<h4>{MODELS[m]}</h4><pre>{html.escape(t)}</pre><p>Validation: {summary['rq3_routed'][m]['routed']:,} prompts routed to MTBP, "
-                    f"{summary['rq3_routed'][m]['rescues']} rescues, {summary['rq3_routed'][m]['harms']} harms.</p>"
-                    for m, t in summary["rq3_tree_rules"].items())
-    return f"""
-<section id="rq3"><h2>RQ3 · Can a router choose between DP and MTBP per prompt?</h2>
-<p>Source-disjoint split per model (Table 4.3). Routers are trained on training prompts where DP and MTBP disagree, every choice is
-frozen on validation, and the test set is scored once. The test split was inspected in earlier work, so test results are exploratory.</p>
-{render(s.rename(columns={s.columns[0]: "Benchmark"}))}
-{figure("fig5_4_routers", "Figure 5.4 – DP, decision tree, random forest and oracle on the 4,684 test prompts per model.")}
-{render(routers)}
-<p class="note">Re-applying the released router files to the released features reproduces the stored test routes: <strong>{"yes" if matched else "no"}</strong>.</p>
-<h3>Selected decision trees (Figure 5.5)</h3>
-{figure("fig5_5_trees", "Figure 5.5 – Selected decision trees (values: training disagreements [DP correct, MTBP correct]).")}
-{rules}
-<details><summary>Table 5.9: per-benchmark test accuracy</summary>{render(bench)}</details>
-<h3>Prompt-only routers (Section 5.4.5)</h3>{render(prompt)}
-<h3>Cleaned historical sample (Section 5.4.6)</h3>{render(cleaned)}
+    cl = cl[cl.arm.eq("Frozen reference") & cl.method.eq("pareto_tree")]
+    candidates = tc[tc.Model.eq(tc.Model.iloc[0])]["Candidates evaluated"].tolist()
+    return f"""<section class="band" id="rq3">
+<p class="kicker">RQ3 · Section 5.4</p>
+<h2>A router with two questions captures up to {r.captured.max():.0f}% of the available oracle gain</h2>
+<p class="sub">{esc(RQ["rq3"])}</p>
+<p class="body">Both reference routers improve over DP for both models on the {int(r.n.iloc[0]):,} test prompts per model. The selected trees
+use only model signals: DP confidence and whether the two open models agree. All router test results are exploratory, because the test
+split was inspected in earlier work.</p>
+{chips([(f"{MODELS[m]} · {ROUTERS[k]}", signed(r[(r.model == m) & (r.method == k)].gain.iloc[0]) + " pp", "up") for m in rq3.MODELS for k in ROUTERS])}
+<div class="panel"><div class="panel-head"><span>Test accuracy (%)</span>{legend(["DP", "Decision tree", "Random forest", "Oracle"])}</div>
+{bar_chart(groups, ["DP", "Decision tree", "Random forest", "Oracle"], int(min(values) // 5 * 5) - 5, int(max(values) // 5 * 5) + 5, height=240)}</div>
+{source("rq3.reference_routers(), rq3.check_saved_routers()", ["rq3/reference_predictions.parquet", "rq3/models/*.joblib"])}
+{details("Table 5.4 · reference routers", render(pd.DataFrame(rows)))}
+<div class="grid2">{trees}</div>
+{source("rq3.tree_text(model), rq3.tree_leaves(model)", ["rq3/models/*_pareto_tree_model_signals.joblib", "rq3/population_features.parquet"])}
+{details("Table A.6 · leaves of the selected trees on the validation set", render(leaves_view))}
+<h3 class="minor">Results per benchmark</h3>
+<div class="panel"><div class="panel-head"><span>Test accuracy per benchmark (%)</span>{legend(["DP", "Decision tree", "Random forest", "Oracle"])}</div>
+{tabs("rq3b", panes)}</div>
+{source("rq3.per_benchmark()", ["rq3/reference_predictions.parquet"])}
+<h3 class="minor">Ablations, controls and prompt-only routers</h3>
+<p class="body">Added features never entered the decision trees and did not reliably improve the random forest (below). Task-specific cutoffs
+changed test accuracy by {signed(cuts.gain.min())} to {signed(cuts.gain.max())} pp, and controls of the switching cutoff and leaf size
+({", ".join(str(v) for v in candidates)} candidates per model) found no validation improvement. Prompt-only routers are weak; Bengali-only and
+Bengali+English inputs are reported separately. On the historical cleaned sample the original trees gain
+{" and ".join(f"{signed(x.gain)} pp ({MODELS[x.model]})" for x in cl.itertuples())}; this is a different population, not a cleaning effect.</p>
+{render(ff)}
+{details("Prompt-only routers", render(po_view))}
+{details("Switching-cutoff and leaf-size controls", render(tc))}
+{thesis_figure("fig5_9_trees", "Figure 5.9", "The selected decision trees as fitted by scikit-learn (values are training disagreements).")}
 </section>"""
 
 
-def zip_dir(target, source, base, exclude=CODE_EXCLUDE):
+def reproduce_section(checked, failures, sizes, data_count, data_total):
+    steps = [("Download the code", "unzip thesis-reproduction.zip\ncd thesis-reproduction"),
+             ("Install", "python -m venv .venv && . .venv/bin/activate\npip install -r requirements.txt"),
+             ("Fetch the data", f"python fetch_data.py\n# {data_count} files, {data_total:.0f} MiB, SHA-256 checked"),
+             ("Recompute and verify", f"python run_all.py\npython verify.py\n# {checked - len(failures)}/{checked} thesis values reproduced")]
+    body = "".join(f'<div class="step"><span class="num">0{i + 1}</span><h3>{esc(a)}</h3><pre><code>{esc(b)}</code></pre></div>'
+                   for i, (a, b) in enumerate(steps))
+    files = [("thesis-reproduction.zip", "Code and notebook", "Analysis package, notebook, verification and the GPU pipeline scripts"),
+             ("experiment_results_fulldata.ipynb", "Notebook (.ipynb)", "The executed notebook that recomputes every result"),
+             ("thesis-results.zip", "Computed results", "All tables (CSV) and figures (PNG, SVG) written by run_all.py")]
+    cards = "".join(f'<a class="dl" href="downloads/{f}"><span class="dl-title">{esc(t)} ↓</span><span class="dl-text">{esc(d)}</span>'
+                    f'<span class="dl-file">{esc(f)} · {sizes[f]:.1f} MiB</span></a>' for f, t, d in files)
+    return f"""<section class="band alt" id="reproduce">
+<p class="kicker">Reproducibility</p>
+<h2>Rerun every number yourself</h2>
+<p class="sub">The package recomputes all results from item-level outputs on a laptop CPU in about a minute, without training, translation or
+model inference, and checks them against the values printed in the thesis.</p>
+<div class="dls">{cards}</div>
+<div class="steps">{body}</div>
+<div class="grid2 notes">
+<div class="panel"><div class="panel-head"><span>Included</span></div><ul>
+<li>Item-level DP and MTBP outputs for every model–benchmark run, the human reviews, round trips, controlled edits and router features.</li>
+<li>The fitted reference routers; the package re-applies them and confirms the stored test routes.</li>
+<li><code>pipeline/</code>: the translation, inference, scoring and router-training scripts used on the GPU cluster.</li></ul></div>
+<div class="panel"><div class="panel-head"><span>Not recomputable from the released data</span></div><ul>
+<li>BanglaMATH DP / MTBP / oracle accuracies (Table 5.2): the per-response correctness labels are not part of the released survey export.</li>
+<li>New model outputs: generation needs a GPU (or the Sarvam and Anthropic APIs) and is not bit-identical across hardware.</li>
+<li>All router test results are exploratory because the test split was inspected in earlier work.</li></ul></div>
+</div>
+</section>"""
+
+
+def notebook_section(notebook):
+    return f"""<section class="band" id="notebook">
+<p class="kicker">The notebook</p>
+<h2><code>experiment_results_fulldata.ipynb</code></h2>
+<p class="sub">The executed notebook, cell by cell, in the order of the thesis chapters. Scroll inside the panel, or
+<a href="downloads/experiment_results_fulldata.ipynb">download the .ipynb</a> to run it yourself.</p>
+<div class="notebook">{notebook}</div>
+</section>"""
+
+
+def data_section(rows, count, total):
+    return f"""<section class="band alt" id="data">
+<p class="kicker">Released data</p>
+<h2>{count} files · {total:.0f} MiB</h2>
+<p class="sub">Apache Parquet (zstd) with every column stored as text, exactly as written by the experiments. <code>manifest.json</code> records
+each file’s SHA-256 and the hash of the original experiment output it was converted from.</p>
+{details(f'All files and checksums · <a href="data/manifest.json">manifest.json</a>', f'<div class="scroll"><table><thead><tr><th>File</th><th>MiB</th><th>Rows</th><th>SHA-256</th></tr></thead><tbody>{rows}</tbody></table></div>')}
+<p class="note">Benchmark items are redistributed only as needed to reproduce the analysis; please cite and respect the licences of BnMMLU, BLUCK,
+BenNumEval, Belebele and BanglaMATH. Annotator identities are anonymised.</p>
+</section>"""
+
+
+def cite_section():
+    bibtex = """@mastersthesis{das2026bengali,
+  title  = {Evaluating Machine Translation to English for Bengali NLP with Large Language Models},
+  author = {Das, Sagnik},
+  school = {University of Technology Nuremberg},
+  year   = {2026},
+  url    = {https://masterthesis.sagnikdas.com}
+}"""
+    return f"""<section class="band" id="cite">
+<div class="grid2 cite">
+<div><p class="kicker">Author</p><h2>Sagnik Das</h2>
+<p class="sub">Department of Computer Science and Artificial Intelligence, University of Technology Nuremberg.<br>
+Supervisor: Prof. Michael Roth · Examiners: Prof. Michael Roth and Prof. Josif Grabocka.</p>
+<div class="cta left"><a class="btn primary" href="downloads/thesis-reproduction.zip">Download the code</a><a class="btn ghost" href="#reproduce">How to reproduce</a></div></div>
+<div><div class="cite-head"><span class="kicker">Cite</span><button class="copy" data-copy="bibtex">Copy BibTeX</button></div>
+<pre class="bib" id="bibtex">{esc(bibtex)}</pre></div>
+</div>
+</section>"""
+
+
+def zip_dir(target, source_dir, base, exclude=CODE_EXCLUDE):
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-        for path in sorted(source.rglob("*")):
-            relative = path.relative_to(source)
+        for path in sorted(source_dir.rglob("*")):
+            relative = path.relative_to(source_dir)
             staged = relative.parts[0] == "pipeline" and path.suffix not in {".py", ".md", ".txt"}
             if path.is_file() and not (set(relative.parts) & exclude) and path.suffix != ".pyc" and not staged:
-                archive.write(path, f"{base}/{path.relative_to(source).as_posix()}")
+                archive.write(path, f"{base}/{relative.as_posix()}")
 
 
 def notebook_html():
@@ -175,8 +568,8 @@ def notebook_html():
     exporter.exclude_input_prompt = True
     exporter.exclude_output_prompt = True
     body, _ = exporter.from_notebook_node(notebook)
-    body = re.sub(r'<a class="anchor-link"[^>]*>\u00b6</a>', "", body)
-    body = re.sub(r' id="cell-id=[^"]*"', "", body)
+    body = re.sub(r'<a class="anchor-link"[^>]*>¶</a>', "", body)
+    body = re.sub(r' id="[^"]*"', "", body)
     body = re.sub(r"<(/?)h([1-4])", lambda m: f"<{m.group(1)}h{int(m.group(2)) + 2 if int(m.group(2)) < 3 else 5}", body)
     return body
 
@@ -196,71 +589,55 @@ def downloads():
     manifest = json.loads((PUBLIC / "data/manifest.json").read_text(encoding="utf-8"))
     rows = "".join(f'<tr><td><a href="data/{e["path"]}">{e["path"]}</a></td><td class="num">{e["bytes"] / 2**20:.2f}</td>'
                    f'<td class="num">{e.get("rows", "")}</td><td><code>{e["sha256"][:16]}…</code></td></tr>' for e in manifest["files"])
-    sizes = {p.name: p.stat().st_size / 2**20 for p in folder.iterdir()}
+    sizes = {path.name: path.stat().st_size / 2**20 for path in folder.iterdir()}
     total = sum(e["bytes"] for e in manifest["files"]) / 2**20
     return sizes, rows, len(manifest["files"]), total
 
 
-def page(body, notebook, sizes, data_rows, data_count, data_total):
+SCRIPT = """
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.tab[data-group="'+b.dataset.group+'"]').forEach(x=>{x.classList.remove('on');document.getElementById(x.dataset.pane).classList.remove('on')});
+  b.classList.add('on');document.getElementById(b.dataset.pane).classList.add('on')}));
+const tip=document.getElementById('tip');
+document.addEventListener('mousemove',e=>{const t=e.target.closest('[data-tip]');
+  if(!t){tip.style.opacity=0;return}tip.textContent=t.dataset.tip;tip.style.opacity=1;
+  tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+'px';tip.style.top=(e.clientY+14)+'px'});
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',()=>{
+  navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);b.textContent='Copied';setTimeout(()=>b.textContent='Copy BibTeX',1500)}));
+const root=document.documentElement,saved=localStorage.getItem('theme');if(saved)root.dataset.theme=saved;
+document.getElementById('theme').addEventListener('click',()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';localStorage.setItem('theme',root.dataset.theme)});
+const links=[...document.querySelectorAll('.nav a')],spy=new IntersectionObserver(es=>es.forEach(e=>{
+  if(e.isIntersecting)links.forEach(l=>l.classList.toggle('on',l.getAttribute('href')==='#'+e.target.id))}),{rootMargin:'-45% 0px -50% 0px'});
+document.querySelectorAll('section[id]').forEach(s=>spy.observe(s));
+"""
+
+
+def page(sections):
+    nav = "".join(f'<a href="#{a}">{b}</a>' for a, b in [("overview", "Overview"), ("rq1", "RQ1"), ("rq2", "RQ2"), ("rq3", "RQ3"),
+                                                          ("reproduce", "Reproduce"), ("notebook", "Notebook"), ("data", "Data"), ("cite", "Cite")])
     return f"""<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Evaluating Machine Translation to English for Bengali NLP with LLMs · reproducibility</title>
-<meta name="description" content="Code, data and results to reproduce the master's thesis on machine-translation-based prompting for Bengali.">
+<title>{esc(TITLE)} · Sagnik Das</title>
+<meta name="description" content="Code, data and an executed notebook that reproduce every result of the master's thesis on machine-translation-based prompting for Bengali LLMs.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Bengali:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <style>{highlight_css()}</style>
 </head>
 <body>
-<header>
-<p class="kicker">Master’s thesis · University of Technology Nuremberg · 2026</p>
-<h1>Evaluating Machine Translation to English for Bengali NLP with Large Language Models</h1>
-<p class="author">Sagnik Das</p>
-<nav><a href="#reproduce">Reproduce</a><a href="#notebook">Notebook</a><a href="#rq1">RQ1</a><a href="#rq2">RQ2</a><a href="#rq3">RQ3</a><a href="#data">Data</a></nav>
-</header>
-<main>
-<section id="abstract"><h2>Summary</h2>
-<p>Large language models perform considerably worse in Bengali than in English. This thesis tests whether translating Bengali prompts into
-English (machine-translation-based prompting, <strong>MTBP</strong>) improves answers compared with direct prompting in Bengali
-(<strong>DP</strong>), how translation errors affect the answers, and whether an interpretable router can choose between both strategies per prompt.
-Models: Gemma 4 12B, Qwen3 8B, Tiny Aya Fire, Claude Haiku 4.5. Benchmarks: BnMMLU, BLUCK, BenNumEval, Belebele, BanglaMATH.
-Translator: Sarvam Translate.</p>
-<p>Every table and figure on this page is generated by the downloadable code from the released data.</p>
-</section>
-<section id="reproduce"><h2>Reproduce the results</h2>
-<div class="cards">
-<a class="card" href="downloads/thesis-reproduction.zip"><strong>Code + notebook</strong><span>thesis-reproduction.zip · {sizes['thesis-reproduction.zip']:.1f} MiB</span></a>
-<a class="card" href="downloads/experiment_results_fulldata.ipynb"><strong>Download notebook (.ipynb)</strong><span>experiment_results_fulldata.ipynb · {sizes['experiment_results_fulldata.ipynb']:.1f} MiB</span></a>
-<a class="card" href="downloads/thesis-results.zip"><strong>Computed tables + figures</strong><span>thesis-results.zip · {sizes['thesis-results.zip']:.1f} MiB</span></a>
-</div>
-<pre><code>unzip thesis-reproduction.zip &amp;&amp; cd thesis-reproduction
-python -m venv .venv &amp;&amp; . .venv/bin/activate
-pip install -r requirements.txt
-python fetch_data.py
-python run_all.py
-python verify.py
-jupyter notebook experiment_results_fulldata.ipynb</code></pre>
-<p><code>fetch_data.py</code> downloads the {data_count} data files ({data_total:.0f} MiB) listed below and checks their SHA-256 hashes.
-<code>run_all.py</code> recomputes every table and figure on a laptop CPU in under a minute; <code>verify.py</code> compares them with the values printed in the thesis.
-The GPU stages (translation, answering, letter-probability scoring, back-translation) and the router training scripts are in
-<code>pipeline/</code>; see <code>pipeline/README.md</code>.</p>
-<h3 id="notebook">The notebook: <code>experiment_results_fulldata.ipynb</code></h3>
-<p>Executed output of the notebook, cell by cell: the code that runs and the tables and figures it produces. Scroll inside the
-panel, or <a href="downloads/experiment_results_fulldata.ipynb">download the .ipynb</a> to run it yourself.</p>
-<div class="notebook">{notebook}</div>
-</section>
-{body}
-<section id="data"><h2>Released data</h2>
-<p>All files are Apache Parquet (zstd) with every column stored as text, exactly as written by the experiments. <code>manifest.json</code>
-records each file’s hash and the hash of the original experiment output it was converted from.</p>
-<details><summary>{data_count} files · <a href="data/manifest.json">manifest.json</a></summary>
-<div class="scroll"><table><thead><tr><th>File</th><th>MiB</th><th>Rows</th><th>SHA-256</th></tr></thead><tbody>{data_rows}</tbody></table></div></details>
-<p class="note">The benchmark items are redistributed only as needed to reproduce the analysis; please cite and respect the licences of
-BnMMLU, BLUCK, BenNumEval, Belebele and BanglaMATH. Human-review identities are anonymised.</p>
-</section>
-</main>
-<footer><p>© 2026 Sagnik Das · All router test results are exploratory because the test split was inspected during development.</p></footer>
+<header class="top"><div class="bar">
+<a class="brand" href="#overview"><span class="logo">বা→En</span><span>Bengali MT · LLM routing</span></a>
+<nav class="nav">{nav}</nav>
+<div class="actions"><a class="btn small solid" href="downloads/thesis-reproduction.zip">Code ↓</a>
+<button id="theme" class="btn small icon" aria-label="Toggle colour theme"><svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></div>
+</div></header>
+<main>{sections}</main>
+<footer><span>© 2026 Sagnik Das · Master’s thesis, University of Technology Nuremberg</span><span>Every number on this page is generated from the released data.</span></footer>
+<div id="tip" role="tooltip"></div>
+<script>{SCRIPT}</script>
 </body>
 </html>
 """
@@ -272,12 +649,15 @@ def main():
         shutil.rmtree(figures)
     shutil.copytree(RESULTS / "figures", figures)
     sizes, data_rows, data_count, data_total = downloads()
+    checked, failures = verify.check()
     (PUBLIC / "notebook.html").unlink(missing_ok=True)
-    body = rq1_section() + rq2_section() + rq3_section()
-    (PUBLIC / "index.html").write_text(page(body, notebook_html(), sizes, data_rows, data_count, data_total), encoding="utf-8")
-    largest = max(p.stat().st_size for p in PUBLIC.rglob("*") if p.is_file())
+    sections = (hero(checked, failures) + explorer() + measures() + rq1_section() + rq2_section() + rq3_section()
+                + reproduce_section(checked, failures, sizes, data_count, data_total) + notebook_section(notebook_html())
+                + data_section(data_rows, data_count, data_total) + cite_section())
+    (PUBLIC / "index.html").write_text(page(sections), encoding="utf-8")
+    largest = max(path.stat().st_size for path in PUBLIC.rglob("*") if path.is_file())
     assert largest < 25 * 2**20, largest
-    print(f"site written to {PUBLIC}; largest file {largest / 2**20:.1f} MiB")
+    print(f"site written to {PUBLIC}; {checked - len(failures)}/{checked} values verified; largest file {largest / 2**20:.1f} MiB")
 
 
 if __name__ == "__main__":

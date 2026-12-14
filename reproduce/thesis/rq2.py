@@ -1,5 +1,10 @@
+import re
+from collections import Counter
+from decimal import Decimal
+
 import numpy as np
 import pandas as pd
+from sklearn.metrics import roc_auc_score
 
 from . import data, stats
 
@@ -19,6 +24,17 @@ CONTROLS = {"direct_en_instruction": "DP content with English instruction",
             "mt_bn_instruction": "MTBP content with Bengali instruction"}
 LANGUAGE_MIX = {"source_stem": "Bengali question stem restored", "source_options": "Bengali options restored"}
 LETTERS = list("ABCD")
+BENGALI = re.compile(r"[ঀ-৿]")
+INSTRUCTIONS = ("শুধু একটি অপশন", "Return only one option", "সঠিক বিকল্পটি", "Choose the correct option")
+OPTION_LINE = re.compile(r"^\s*\(?[A-D][\.\)]", re.MULTILINE)
+ARTIFACTS = {"untranslated_text": "Untranslated text", "option_meaning_change": "Option meaning changed",
+             "number_change": "Numbers changed", "omission": "Omission", "added_content": "Added content",
+             "reference_marker_loss": "Reference marker lost", "relationship_change": "Relationship changed",
+             "none": "No artifact tag"}
+PATTERNS = {"bn_in_mt": "Bengali text in MT", "symbols_changed": "Math symbols changed",
+            "numbers_changed": "Numbers changed", "long_source": "Long Bengali (≥100 words)",
+            "long_mt": "Long MT (≥100 words)", "angle_in_mt": "< or > in MT", "blank_lost": "Blank lost in MT",
+            "placeholder": "Placeholder in MT"}
 
 
 def human_table():
@@ -158,14 +174,6 @@ def complexity_extremes():
     return table[keep]
 
 
-def clean_translation_count():
-    rows = {}
-    for model in MODELS:
-        items = data.table(f"rq2/language_mix/{model}.parquet", ["original_key", "variant"])
-        rows[model] = int(items[items.variant.eq("baseline")].original_key.nunique())
-    return rows
-
-
 def roundtrip():
     quality = data.table("rq2/roundtrip/script_quality.parquet")
     valid = data.truth(quality.generation_valid).astype(bool)
@@ -173,3 +181,107 @@ def roundtrip():
     low = data.truth(quality.low_Bengali_BT_flag).astype(bool)
     return {"sample": len(quality), "generated": int(valid.sum()), "empty_stems": int((valid & ~stem).sum()),
             "not_bengali": int((valid & low).sum()), "usable": int((valid & stem & ~low).sum())}
+
+
+def _share(text):
+    return len(BENGALI.findall(text)) / max(1, len(text))
+
+
+def _stem_options(prompt):
+    parts = str(prompt).rsplit("\n\n", 1)
+    body = parts[0] if len(parts) == 2 and parts[1].strip().startswith(INSTRUCTIONS) else str(prompt)
+    match = OPTION_LINE.search(body)
+    return (body, "") if match is None else (body[:match.start()], body[match.start():])
+
+
+def clean_translation_count(threshold=0.05):
+    signals = data.table("rq3/population_signals.parquet", ["item_key", "model", "split", "version"])
+    train = signals[signals.version.eq("v3") & signals.model.eq("gemma4-12b") & signals.split.eq("train")]
+    prompts = data.table("rq3/population_prompts.parquet", ["item_key", "benchmark", "mt_prompt"]).merge(train[["item_key"]], on="item_key")
+    parts = prompts.mt_prompt.map(_stem_options)
+    clean = [(_share(a) < threshold) and (_share(b) < threshold) for a, b in parts]
+    return prompts[clean].benchmark.value_counts().to_dict() | {"total": int(sum(clean))}
+
+
+def artifact_types():
+    reviews = data.table("rq2/human/reviews.parquet", ["reviewer1_artifact_types"])
+    tags = reviews.reviewer1_artifact_types.str.split(";")
+    return pd.DataFrame([{"artifact": label, "prompts": int(tags.map(lambda t: key in t).sum()), "of": len(reviews)}
+                         for key, label in ARTIFACTS.items()])
+
+
+def roundtrip_meaning():
+    reviews = data.table("rq2/human/reviews.parquet")
+    order = ["preserved", "minor_change", "major_change"]
+    table = pd.crosstab(reviews.reviewer1_meaning_preservation, reviews.reviewer1_backtranslation_meaning)
+    return table.reindex(index=order, columns=[c for c in order + sorted(set(table.columns) - set(order)) if c in table.columns])
+
+
+def roundtrip_detection():
+    reviews = data.table("rq2/human/reviews.parquet", ["item_key", "reviewer1_meaning_preservation"])
+    features = data.table("rq2/roundtrip/features.parquet", ["item_key", "bt_chrf", "bt_unavailable"])
+    frame = reviews.merge(features[pd.to_numeric(features.bt_unavailable).eq(0)], on="item_key")
+    changed = frame.reviewer1_meaning_preservation.ne("preserved")
+    return {"n": len(frame), "changed": int(changed.sum()), "auc": float(roc_auc_score(changed, pd.to_numeric(frame.bt_chrf)))}
+
+
+def _body(text):
+    parts = str(text).rsplit("\n\n", 1)
+    if len(parts) == 2 and re.match(r"(Return only|Choose the correct|শুধু একটি|সঠিক বিকল্প|একটি বিকল্প)", parts[1].strip()):
+        text = parts[0]
+    text = text.translate(str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789"))
+    return re.sub(r"(?:Question|প্রশ্ন)\s*\d+\s*:", "", text, flags=re.I)
+
+
+def _numbers(text):
+    return Counter(str(Decimal(m.replace(",", "")).normalize()) for m in re.findall(r"(?<![\w])\d+(?:,\d{3})*(?:\.\d+)?", text))
+
+
+def _symbols(text):
+    return Counter(re.findall(r"[<>≤≥=≠±+×÷/^%√∞]", text))
+
+
+def _wilson(k, n, z=1.95996398454):
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return 100 * (c - h), 100 * (c + h)
+
+
+def pattern_flags():
+    signals = data.table("rq3/population_features.parquet", ["item_key", "model", "split", "version", "dp", "mt"])
+    test = signals[signals.split.eq("test") & signals.version.eq("v3") & signals.model.isin(MODELS)]
+    prompts = data.table("rq3/population_prompts.parquet", ["item_key", "direct_prompt", "mt_prompt"])
+    prompts = prompts[prompts.item_key.isin(test.item_key)].copy()
+    source = prompts.direct_prompt.map(_body)
+    target = prompts.mt_prompt.map(_body)
+    prompts["long_source"] = source.str.split().str.len().ge(100)
+    prompts["long_mt"] = target.str.split().str.len().ge(100)
+    prompts["bn_in_mt"] = target.str.contains(r"[ঀ-৿]")
+    prompts["angle_in_mt"] = target.str.contains(r"[<>]")
+    prompts["symbols_changed"] = [_symbols(a) != _symbols(b) for a, b in zip(source, target)]
+    prompts["numbers_changed"] = [_numbers(a) != _numbers(b) for a, b in zip(source, target)]
+    prompts["blank_lost"] = source.str.contains(r"_{2,}") & ~target.str.contains(r"_{2,}")
+    prompts["placeholder"] = target.str.contains(r"__MT_KEEP(?:_\d+)?__|<\s*(?:unk|mask|pad)\s*>|\[\s*(?:UNK|MASK|PAD)\s*\]", case=False)
+    frame = test.merge(prompts.drop(columns=["direct_prompt", "mt_prompt"]), on="item_key", validate="many_to_one")
+    frame["dp"] = pd.to_numeric(frame.dp).astype(int)
+    frame["mt"] = pd.to_numeric(frame.mt).astype(int)
+    return frame
+
+
+def automatic_patterns():
+    frame = pattern_flags()
+    rows = []
+    for pattern, label in PATTERNS.items():
+        for model in MODELS:
+            for present in [True, False]:
+                group = frame[frame.model.eq(model) & frame[pattern].eq(present)]
+                dp_correct = group[group.dp.eq(1)]
+                harms = int(dp_correct.mt.eq(0).sum())
+                low, high = _wilson(harms, len(dp_correct)) if len(dp_correct) else (np.nan, np.nan)
+                rows.append({"pattern": label, "model": model, "present": present, "n": len(group),
+                             "dp_correct": len(dp_correct), "mtbp_fails": harms,
+                             "fail_rate": 100 * harms / len(dp_correct) if len(dp_correct) else np.nan,
+                             "lo": low, "hi": high})
+    return pd.DataFrame(rows)

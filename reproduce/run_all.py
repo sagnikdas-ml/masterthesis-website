@@ -26,6 +26,9 @@ def compute():
     results["rq2_interventions"] = rq2.interventions()
     results["rq2_language_mix"] = rq2.language_mix()
     results["rq2_complexity"] = rq2.complexity()
+    results["rq2_artifact_types"] = rq2.artifact_types()
+    results["rq2_automatic_patterns"] = rq2.automatic_patterns()
+    results["rq2_roundtrip_meaning"] = rq2.roundtrip_meaning().reset_index()
     results["rq3_split"] = rq3.split_table().reset_index()
     results["rq3_reference_routers"] = rq3.reference_routers()
     results["rq3_per_benchmark"] = rq3.per_benchmark()
@@ -44,7 +47,8 @@ def compute():
     results["rq3_prompt_feature_ablation"] = rq3.prompt_feature_ablation()
     results["appendix_cleaned_rq1"] = rq1.benchmark_table("cleaned", with_statistics=False)
     extra = {"rq2_meaning_agreement": meaning_agreement, "rq2_human_composition": composition,
-             "rq2_roundtrip": rq2.roundtrip(), "rq2_clean_translation_items": rq2.clean_translation_count(),
+             "rq2_roundtrip": rq2.roundtrip(), "rq2_roundtrip_detection": rq2.roundtrip_detection(),
+             "rq2_clean_translation_items": rq2.clean_translation_count(),
              "rq3_routed": {m: rq3.routed_summary(m) for m in rq3.MODELS},
              "rq3_agreement_reliability": rq3.agreement_reliability("qwen3-8b"),
              "rq3_tree_rules": {m: rq3.tree_text(m) for m in rq3.MODELS}}

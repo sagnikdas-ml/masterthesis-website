@@ -86,6 +86,60 @@ def interventions(table=None):
     return fig
 
 
+def artifacts(table=None):
+    table = rq2.artifact_types() if table is None else table
+    fig, ax = plt.subplots(figsize=(8, 4))
+    y = np.arange(len(table))
+    ax.barh(y, table.prompts, color=[MT] * (len(table) - 1) + ["#AAAAAA"])
+    for i, (count, total) in enumerate(zip(table.prompts, table["of"])):
+        ax.text(count + .4, i, f"{count}/{total}", va="center", fontsize=9)
+    ax.set_yticks(y, table.artifact)
+    ax.invert_yaxis()
+    ax.set_xlim(0, table["of"].max())
+    ax.set_xlabel("Prompts tagged by Annotator 1 (tags may overlap)")
+    ax.grid(axis="x", alpha=.3)
+    fig.tight_layout()
+    return fig
+
+
+def patterns(table=None, keep=("Numbers changed", "Math symbols changed", "Bengali text in MT")):
+    table = rq2.automatic_patterns() if table is None else table
+    table = table[table.pattern.isin(keep)]
+    fig, axes = plt.subplots(1, 2, figsize=(12, 3.6), sharey=True)
+    y = np.arange(len(keep))
+    for ax, model in zip(axes, rq2.MODELS):
+        for present, offset, color, label in [(True, -.17, MT, "pattern present"), (False, .17, DP, "pattern absent")]:
+            g = table[table.model.eq(model) & table.present.eq(present)].set_index("pattern").loc[list(keep)]
+            ax.errorbar(g.fail_rate, y + offset, xerr=[g.fail_rate - g.lo, g.hi - g.fail_rate], fmt="o", color=color,
+                        capsize=3, label=label)
+            for yy, rate, n in zip(y + offset, g.fail_rate, g.dp_correct):
+                ax.text(rate, yy - .14, f"n={n}", ha="center", fontsize=7, color=color)
+        ax.set_title(rq3.MODELS[model])
+        ax.set_xlabel("MTBP fails among DP-correct prompts (%), 95% CI")
+        ax.grid(axis="x", alpha=.3)
+    axes[0].set_yticks(y, list(keep))
+    axes[0].invert_yaxis()
+    axes[1].legend(loc="lower right", fontsize=8)
+    fig.tight_layout()
+    return fig
+
+
+def roundtrip(table=None):
+    table = rq2.roundtrip_meaning() if table is None else table
+    fig, ax = plt.subplots(figsize=(7, 3.2))
+    values = table.to_numpy()
+    ax.imshow(values, cmap="Blues", vmin=0, vmax=values.max())
+    for i in range(values.shape[0]):
+        for j in range(values.shape[1]):
+            ax.text(j, i, values[i, j], ha="center", va="center", color="white" if values[i, j] > values.max() / 2 else "black")
+    ax.set_xticks(range(values.shape[1]), [c.replace("_", " ") for c in table.columns])
+    ax.set_yticks(range(values.shape[0]), [c.replace("_", " ") for c in table.index])
+    ax.set_xlabel("Round-trip meaning")
+    ax.set_ylabel("Forward translation")
+    fig.tight_layout()
+    return fig
+
+
 def routers(table=None):
     table = rq3.reference_routers() if table is None else table
     fig, ax = plt.subplots(figsize=(8, 4.5))
@@ -117,5 +171,6 @@ def trees():
     return fig
 
 
-ALL = {"fig5_1_oracle_vs_dp": oracle_vs_dp, "fig5_2_categories": categories, "fig5_3_interventions": interventions,
-       "fig5_4_routers": routers, "fig5_5_trees": trees}
+ALL = {"fig5_1_oracle_vs_dp": oracle_vs_dp, "fig5_2_categories": categories, "fig5_3_artifacts": artifacts,
+       "fig5_5_patterns": patterns, "fig5_6_roundtrip": roundtrip, "fig5_7_interventions": interventions,
+       "fig5_8_routers": routers, "fig5_9_trees": trees}

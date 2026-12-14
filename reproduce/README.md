@@ -3,8 +3,8 @@
 *Evaluating Machine Translation to English for Bengali NLP with Large Language Models*, master’s thesis,
 University of Technology Nuremberg, 2026.
 
-This package recomputes every table, figure and statistic of Chapter 5 and Appendix A.1 from the released experiment
-outputs. It runs on a CPU in about a minute and does not call any language model.
+This package recomputes the tables, figures and statistics of Chapter 5 and Appendix A from the released experiment
+outputs, except the BanglaMATH accuracies (see below). It runs on a CPU in about a minute and does not call any language model.
 
 ## Quick start
 
@@ -30,11 +30,11 @@ Set `THESIS_DATA=/path/to/data` to use a data folder elsewhere.
 |---|---|
 | `thesis/data.py` | Data access and checksum verification |
 | `thesis/stats.py` | Paired source-cluster bootstrap, exact McNemar test, Holm adjustment |
-| `thesis/rq1.py` | Tables 5.1–5.4, harmonised categories (Table 4.2, Figure 5.2), Appendix A.1 |
-| `thesis/banglamath.py` | BanglaMATH survey judgements and annotator agreement (Table 5.6) |
-| `thesis/rq2.py` | Human evaluation (Table 5.7), complexity associations, round trip, interventions (Figure 5.3), language mix |
-| `thesis/rq3.py` | Split (Table 4.3), reference routers (Tables 5.8, 5.9), tree rules (Figure 5.5), prompt-only, cleaned sample, controls |
-| `thesis/figures.py` | Figures 5.1–5.5 |
+| `thesis/rq1.py` | Tables 5.1 and A.4, harmonized categories (Table 4.2, Figure 5.2, Table A.5), cleaned sample (Table A.1) |
+| `thesis/banglamath.py` | BanglaMATH survey judgments and annotator agreement (Table 5.2) |
+| `thesis/rq2.py` | Human evaluation (Table 5.3, Figure 5.3), clean translations and automatic checks (Figure 5.4), round trip (Figure 5.5), controlled errors (Figure 5.6), language mix, complexity associations |
+| `thesis/rq3.py` | Split (Table 4.3), reference routers (Table 5.5, Figure 5.7), per benchmark (Table 5.6, Figure 6.3), tree leaves (Table A.6), ablations (Tables 5.7, A.7), prompt-only, cleaned sample, controls |
+| `thesis/figures.py` | Figures 5.1–5.7 and the supplementary decision-tree diagram |
 | `pipeline/` | The GPU/API experiment scripts that produced the data, see `pipeline/README.md` |
 
 ## Statistical protocol
@@ -49,6 +49,6 @@ Set `THESIS_DATA=/path/to/data` to use a data folder elsewhere.
 
 ## Not recomputed here
 
-- Table 5.5 (BanglaMATH correctness percentages): based on annotator correctness judgements that are not part of the
-  released survey export. The released survey supports Table 5.6.
-- The round-trip AUC on the human-reviewed items (Section 5.3.2) is not part of the released tables.
+- BanglaMATH DP / MTBP / oracle accuracies (Table 5.2): 50 problems were sampled per model, and the accuracies come from
+  the two annotators' judgments. These per-item labels are not part of the released experiment data. The released
+  survey supports the agreement columns of Table 5.2.

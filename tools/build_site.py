@@ -86,10 +86,10 @@ def source(call, files):
     return f'<p class="source"><span>Computed by</span> <code>{esc(call)}</code> <span>from</span> {names}</p>'
 
 
-def thesis_figure(name, label, caption):
+def thesis_figure(name, label, caption, origin="Thesis"):
     return (f'<figure class="paper"><a href="figures/{name}.svg" target="_blank" rel="noopener" title="Open vector figure">'
             f'<img src="figures/{name}.png" alt="{esc(caption)}" loading="lazy"></a>'
-            f'<figcaption><span class="tag">Thesis · {esc(label)}</span>{esc(caption)}'
+            f'<figcaption><span class="tag">{esc(origin)} · {esc(label)}</span>{esc(caption)}'
             f'<span class="zoom">Click to open SVG</span></figcaption></figure>')
 
 
@@ -260,14 +260,16 @@ def rq1_section():
         rows.append({"label": r.family, "points": [{"value": r.delta, "lo": min(0, r.delta), "hi": max(0, r.delta),
                                                      "color": "var(--mt)" if r.delta > 0 else "var(--dp)",
                                                      "tip": f"{r.family}: balanced {signed(r.delta)} pp ({tip})"}]})
-    favour = {m: (int((per_model.loc[c.family, m] > 0).sum()), int(per_model.loc[c.family, m].notna().sum())) for m in MODELS}
+    favor = {m: (int((per_model.loc[c.family, m] > 0).sum()), int(per_model.loc[c.family, m].notna().sum())) for m in MODELS}
     a = table("banglamath_agreement")
     agreement = pd.DataFrame({"Model": a.model.map(MODELS), "Assessable n": a.assessable_overlap,
                               "Exact agreement %": a.exact_agreement.round(2), "Cohen’s κ": a.cohen_kappa.round(3)})
-    cl = table("appendix_cleaned_rq1")
-    cleaned = pd.DataFrame({"Model": cl.model.map(MODELS), "Benchmark": cl.benchmark.map(BENCHMARKS), "n": cl.n,
-                            "DP %": cl.dp.round(2), "MTBP %": cl.mtbp.round(2), "Oracle %": cl.oracle.round(2),
-                            "Oracle gain pp": cl.available_gain.map(signed)})
+    cl = pd.concat([t.assign(sample="F"), table("appendix_cleaned_rq1").assign(sample="C")])
+    cl["order"] = cl.model.map(list(MODELS).index) * 10 + cl.benchmark.map(list(BENCHMARKS).index)
+    cl = cl.sort_values(["order", "sample"], ascending=[True, False])
+    cleaned = pd.DataFrame({"Model": cl.model.map(MODELS), "Benchmark": cl.benchmark.map(BENCHMARKS), "F/C": cl["sample"],
+                            "n": cl.n.map("{:,}".format), "DP %": cl.dp.round(2), "MTBP %": cl.mtbp.round(2),
+                            "Oracle %": cl.oracle.round(2), "Oracle gain pp": cl.available_gain.map(signed)})
     return f"""<section class="band" id="rq1">
 <p class="kicker">RQ1 · Sections 5.1–5.2</p>
 <h2>The oracle exceeds DP in all {len(t)} model–benchmark combinations</h2>
@@ -282,27 +284,29 @@ rescues a substantial set of prompts everywhere. MTBP alone depends on the model
 {tabs("rq1", panes)}
 <p class="caption">Hover a bar for the exact value. Claude Haiku 4.5 was not run on the full BnMMLU.</p></div>
 {source('rq1.benchmark_table("full")', ["rq1/full/*.parquet"])}
-{details("Table 5.1 / A.4 · paired differences, rescues, harms and Holm-adjusted McNemar tests", render(view))}
-{thesis_figure("fig5_1_oracle_vs_dp", "Figure 5.1", "DP, MTBP and oracle accuracy per benchmark and model.")}
-<h3 class="minor">Which prompt categories favour MTBP?</h3>
-<p class="body">Of {len(c)} eligible harmonized categories, {int((c.delta > 0).sum())} favour MTBP and {int((c.delta < 0).sum())} favour DP on the
-balanced mean. Counted per model, MTBP is better in {", ".join(f"{x} of {y} categories for {MODELS[m]}" for m, (x, y) in favour.items())}.
+{details("Table 5.1 / A.4 · RQ1 on the full-data population. Accuracies in %, differences in pp. A rescue is a prompt answered correctly only by MTBP, a harm one answered correctly only by DP (Equation 4.2).", render(view))}
+{thesis_figure("fig5_1_oracle_vs_dp", "Figure 5.1", "DP accuracy and oracle gain per benchmark and model. Claude Haiku 4.5 was not run on the full BnMMLU.")}
+<h3 class="minor">Which prompt categories favor MTBP?</h3>
+<p class="body">Of {len(c)} eligible harmonized categories, {int((c.delta > 0).sum())} favor MTBP and {int((c.delta < 0).sum())} favor DP on the
+balanced mean. Counted per model, MTBP is better in {", ".join(f"{x} of {y} categories for {MODELS[m]}" for m, (x, y) in favor.items())}.
 Questions about the Bengali language itself trail.</p>
-<div class="panel"><div class="panel-head"><span>Balanced ΔMTBP−DP per category (pp)</span>{legend(["MTBP", "DP"], ["favours MTBP", "favours DP"])}</div>
+<div class="panel"><div class="panel-head"><span>Balanced ΔMTBP−DP per category (pp)</span>{legend(["MTBP", "DP"], ["favors MTBP", "favors DP"])}</div>
 {dot_chart(rows, -20, 15)}
 <p class="caption">Hover a category for the per-model differences (Table A.5).</p></div>
 {source("rq1.category_table()", ["rq1/full/*.parquet"])}
 <h3 class="minor">BanglaMATH and the cleaned sample</h3>
-<p class="body">BanglaMATH answers are free text and were judged by two annotators. The released survey reproduces their agreement
-(Table 5.2); the per-response correctness labels behind the BanglaMATH accuracies are not part of the released data.</p>
+<p class="body">BanglaMATH is evaluated on 50 sampled problems per model. Its answers are free text, and the BanglaMATH accuracies of
+Table 5.2 come from the judgments of the two annotators; these per-item labels are not part of the released experiment data. The released
+survey reproduces the annotator agreement of Table 5.2.</p>
 {render(agreement)}
-{details("Table A.1 · historical cleaned sample (a different population; not comparable with the full data)", render(cleaned))}
+<p class="caption">Table 5.2 (agreement columns) · Annotator agreement on the answers both annotators could assess, 50 sampled problems per model.</p>
+{details("Table A.1 · DP, MTBP and oracle accuracy on the full data (F) and the cleaned sample (C) of the four multiple-choice benchmarks. Claude Haiku 4.5 was evaluated on its own cleaned sample, and not on the full BnMMLU.", render(cleaned))}
 </section>"""
 
 
 def rq2_section():
     s = summary()
-    human = table("rq2_human").rename(columns={"item": "Rubric item", "judgement": "Judgement", "Reviewer 1": "Annotator 1",
+    human = table("rq2_human").rename(columns={"item": "Rubric item", "judgment": "Judgment", "Reviewer 1": "Annotator 1",
                                                "Reviewer 2": "Annotator 2"})
     art = table("rq2_artifact_types")
     bars = "".join(f'<div class="hrow"><span class="hlabel">{esc(r.artifact)}</span><span class="track"><i style="width:{100 * r.prompts / r.of:.1f}%"'
@@ -318,7 +322,7 @@ def rq2_section():
                  "tip": f"{'with' if present else 'without'} pattern: {g.loc[present, 'fail_rate']:.1f}% of {int(g.loc[present, 'dp_correct']):,} DP-correct prompts"}
                 for present in [True, False]]})
     gemma = pat[pat.model.eq("gemma4-12b") & pat.pattern.isin(["Numbers changed", "Math symbols changed"])].set_index(["pattern", "present"]).fail_rate
-    rt, det, clean = s["rq2_roundtrip"], s["rq2_roundtrip_detection"], s["rq2_clean_translation_items"]
+    rt, clean = s["rq2_roundtrip"], s["rq2_clean_translation_items"]
     meaning = table("rq2_roundtrip_meaning").set_index("reviewer1_meaning_preservation")
     peak = meaning.to_numpy().max()
     grid = "<tr><th>forward ↓ / round trip →</th>" + "".join(f"<th>{esc(x.replace('_', ' '))}</th>" for x in meaning.columns) + "</tr>" + "".join(
@@ -351,22 +355,24 @@ def rq2_section():
         ("Delete 25% of words · Gemma", signed(d25["gemma4-12b"]) + " pp", "down"), ("Delete 25% of words · Qwen", signed(d25["qwen3-8b"]) + " pp", "down")])}
 <div class="grid2">
 <div class="panel"><div class="panel-head"><span>Human review: artifact types (Annotator 1)</span></div><div class="hbars">{bars}</div>
-<p class="caption">50 reviewed prompts; one prompt can carry several tags.</p></div>
+<p class="caption">Figure 5.3 · Artifact types tagged by Annotator 1. At least one artifact was found in 30 of the 50 prompts, and one prompt
+can carry several. These tags differ from the omission severity of Table 5.3.</p></div>
 <div class="panel"><div class="panel-head"><span>Forward versus round-trip meaning (Annotator 1)</span></div>
 <table class="matrix">{grid}</table>
-<p class="caption">Changed forward translations often come back as preserved. Round-trip chrF separates changed from faithful
-translations with AUC <b>{det['auc']:.2f}</b> on the {det['n']} reviewed prompts that have a round trip.</p></div>
+<p class="caption">Figure 5.5 · Round-trip meaning (segments) for each forward-translation judgment of Annotator 1 (rows). Round-trip
+similarity does not separate faithful from unfaithful translations, as even translations judged as changed often come back as preserved.</p></div>
 </div>
-{source("rq2.human_table(), rq2.artifact_types(), rq2.roundtrip_meaning(), rq2.roundtrip_detection()", ["rq2/human/reviews.parquet", "rq2/roundtrip/*.parquet"])}
-{details("Table 5.3 · both annotators", render(human))}
+{source("rq2.human_table(), rq2.artifact_types(), rq2.roundtrip_meaning()", ["rq2/human/reviews.parquet"])}
+{details("Table 5.3 · Human evaluation of 50 translated prompts (counts).", render(human))}
 <h3 class="minor">Automatic checks on the 4,684 test prompts</h3>
 <p class="body">Only <b>{clean['total']:,}</b> multiple-choice training prompts have a clean translation (at most 5% Bengali script in stem and
 options). Changed numbers and changed math symbols coincide with higher MTBP failure rates on DP-correct prompts, clearly for Gemma 4 12B
 ({gemma[("Numbers changed", True)]:.0f}% and {gemma[("Math symbols changed", True)]:.0f}% against {gemma[("Numbers changed", False)]:.0f}%), whereas leftover Bengali
 does not. These are associations, not causal effects. Of {rt['sample']:,} sampled round trips, {rt['generated']:,} were generated and
-{rt['usable']:,} are usable.</p>
+{rt['usable']:,} are usable. Round-trip similarity does not separate faithful from unfaithful translations (Figure 5.5).</p>
 <div class="panel"><div class="panel-head"><span>MTBP fails among DP-correct prompts (%), Wilson 95% CI</span>{legend(["MTBP", "DP"], ["pattern present", "pattern absent"])}</div>
-{dot_chart(prow, 0, 60, signs=False)}</div>
+{dot_chart(prow, 0, 60, signs=False)}
+<p class="caption">Three of the patterns of Figure 5.4 (share of DP-correct prompts on which MTBP fails), with and without the pattern.</p></div>
 {source("rq2.automatic_patterns(), rq2.clean_translation_count(), rq2.roundtrip()", ["rq3/population_prompts.parquet", "rq3/population_features.parquet"])}
 <h3 class="minor">Controlled translation errors</h3>
 <p class="body">750 clean training prompts were edited one way at a time and scored again; the effect is edited minus original MTBP accuracy on the
@@ -375,8 +381,8 @@ same prompts. Only content deletion shows a clear harm that grows with the amoun
 <div class="legend"><span><i style="background:var(--gemma)"></i>Gemma 4 12B</span><span><i style="background:var(--qwen)"></i>Qwen3 8B</span></div></div>
 {dot_chart(irows, 2 * (min(pt["lo"] for row in irows for pt in row["points"]) // 2), 2 * (max(pt["hi"] for row in irows for pt in row["points"]) // 2 + 1))}</div>
 {source("rq2.interventions(), rq2.language_mix()", ["rq2/interventions/*.parquet", "rq2/language_mix/*.parquet"])}
-{details("Figure 5.7 data · all edits, plus restoring the Bengali stem or options", render(iview) + render(lm_view))}
-{thesis_figure("fig5_7_interventions", "Figure 5.7", "Controlled translation errors: accuracy, paired effect and harmed or rescued questions.")}
+{details("Figure 5.6 data · all edits, plus restoring the Bengali stem or options", render(iview) + render(lm_view))}
+{thesis_figure("fig5_6_interventions", "Figure 5.6", "Controlled translation errors. The left panel shows accuracy with the original and the edited translation, the middle panel the paired effect with 95% CI (filled if Holm-adjusted p < 0.05), and the right panel the harmed and rescued questions.")}
 </section>"""
 
 
@@ -456,15 +462,20 @@ use only model signals: DP confidence and whether the two open models agree. All
 split was inspected in earlier work.</p>
 {chips([(f"{MODELS[m]} · {ROUTERS[k]}", signed(r[(r.model == m) & (r.method == k)].gain.iloc[0]) + " pp", "up") for m in rq3.MODELS for k in ROUTERS])}
 <div class="panel"><div class="panel-head"><span>Test accuracy (%)</span>{legend(["DP", "Decision tree", "Random forest", "Oracle"])}</div>
-{bar_chart(groups, ["DP", "Decision tree", "Random forest", "Oracle"], int(min(values) // 5 * 5) - 5, int(max(values) // 5 * 5) + 5, height=240)}</div>
+{bar_chart(groups, ["DP", "Decision tree", "Random forest", "Oracle"], int(min(values) // 5 * 5) - 5, int(max(values) // 5 * 5) + 5, height=240)}
+<p class="caption">Figure 5.7 · DP, decision-tree router, random-forest router and oracle accuracy on the {int(r.n.iloc[0]):,} test prompts per model.</p></div>
 {source("rq3.reference_routers(), rq3.check_saved_routers()", ["rq3/reference_predictions.parquet", "rq3/models/*.joblib"])}
-{details("Table 5.4 · reference routers", render(pd.DataFrame(rows)))}
+{details("Table 5.5 · Reference routers on the test set. DP / MTBP / oracle accuracy is " + " and ".join(
+    f"{g.before.iloc[0]:.2f} / {g.mtbp.iloc[0]:.2f} / {g.oracle.iloc[0]:.2f}% for {MODELS[m]}" for m, g in ((m, r[r.model.eq(m)]) for m in rq3.MODELS))
+    + ". Captured and To MTBP as in Equation 4.4.", render(pd.DataFrame(rows)))}
 <div class="grid2">{trees}</div>
 {source("rq3.tree_text(model), rq3.tree_leaves(model)", ["rq3/models/*_pareto_tree_model_signals.joblib", "rq3/population_features.parquet"])}
-{details("Table A.6 · leaves of the selected trees on the validation set", render(leaves_view))}
+{details("Table A.6 · Leaves of the selected decision trees on the validation set. Accuracies are in %, and Net is the change in correct answers compared with DP.", render(leaves_view))}
 <h3 class="minor">Results per benchmark</h3>
 <div class="panel"><div class="panel-head"><span>Test accuracy per benchmark (%)</span>{legend(["DP", "Decision tree", "Random forest", "Oracle"])}</div>
-{tabs("rq3b", panes)}</div>
+{tabs("rq3b", panes)}
+<p class="caption">Table 5.6 · Test accuracy (%) of the reference routers per benchmark. The Qwen3 8B tab shows the data of Figure 6.3
+(DP, router and oracle accuracy per benchmark on the test set for Qwen3 8B); each group is labeled by its benchmark.</p></div>
 {source("rq3.per_benchmark()", ["rq3/reference_predictions.parquet"])}
 <h3 class="minor">Ablations, controls and prompt-only routers</h3>
 <p class="body">Added features never entered the decision trees and did not reliably improve the random forest (below). Task-specific cutoffs
@@ -473,9 +484,10 @@ changed test accuracy by {signed(cuts.gain.min())} to {signed(cuts.gain.max())} 
 Bengali+English inputs are reported separately. On the historical cleaned sample the original trees gain
 {" and ".join(f"{signed(x.gain)} pp ({MODELS[x.model]})" for x in cl.itertuples())}; this is a different population, not a cleaning effect.</p>
 {render(ff)}
+<p class="caption">Table 5.7 / A.7 · Change in test accuracy when feature families are added to the reference routers.</p>
 {details("Prompt-only routers", render(po_view))}
 {details("Switching-cutoff and leaf-size controls", render(tc))}
-{thesis_figure("fig5_9_trees", "Figure 5.9", "The selected decision trees as fitted by scikit-learn (values are training disagreements).")}
+{thesis_figure("router_trees", "Selected decision trees", "The selected decision trees as fitted by scikit-learn (values are training disagreements). Not a figure of the thesis; Table A.6 lists their leaves.", "Supplementary")}
 </section>"""
 
 
@@ -504,7 +516,7 @@ model inference, and checks them against the values printed in the thesis.</p>
 <li>The fitted reference routers; the package re-applies them and confirms the stored test routes.</li>
 <li><code>pipeline/</code>: the translation, inference, scoring and router-training scripts used on the GPU cluster.</li></ul></div>
 <div class="panel"><div class="panel-head"><span>Not recomputable from the released data</span></div><ul>
-<li>BanglaMATH DP / MTBP / oracle accuracies (Table 5.2): the per-response correctness labels are not part of the released survey export.</li>
+<li>BanglaMATH DP / MTBP / oracle accuracies (Table 5.2): 50 problems were sampled per model, and the accuracies come from the two annotators’ judgments; the per-item labels are not part of the released experiment data.</li>
 <li>New model outputs: generation needs a GPU (or the Sarvam and Anthropic APIs) and is not bit-identical across hardware.</li>
 <li>All router test results are exploratory because the test split was inspected in earlier work.</li></ul></div>
 </div>
@@ -528,8 +540,8 @@ def data_section(rows, count, total):
 <p class="sub">Apache Parquet (zstd) with every column stored as text, exactly as written by the experiments. <code>manifest.json</code> records
 each file’s SHA-256 and the hash of the original experiment output it was converted from.</p>
 {details(f'All files and checksums · <a href="data/manifest.json">manifest.json</a>', f'<div class="scroll"><table><thead><tr><th>File</th><th>MiB</th><th>Rows</th><th>SHA-256</th></tr></thead><tbody>{rows}</tbody></table></div>')}
-<p class="note">Benchmark items are redistributed only as needed to reproduce the analysis; please cite and respect the licences of BnMMLU, BLUCK,
-BenNumEval, Belebele and BanglaMATH. Annotator identities are anonymised.</p>
+<p class="note">Benchmark items are redistributed only as needed to reproduce the analysis; please cite and respect the licenses of BnMMLU, BLUCK,
+BenNumEval, Belebele and BanglaMATH. Annotator identities are anonymized.</p>
 </section>"""
 
 
@@ -632,7 +644,7 @@ def page(sections):
 <a class="brand" href="#overview"><span class="logo">বা→En</span><span>Bengali MT · LLM routing</span></a>
 <nav class="nav">{nav}</nav>
 <div class="actions"><a class="btn small solid" href="downloads/thesis-reproduction.zip">Code ↓</a>
-<button id="theme" class="btn small icon" aria-label="Toggle colour theme"><svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></div>
+<button id="theme" class="btn small icon" aria-label="Toggle color theme"><svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></div>
 </div></header>
 <main>{sections}</main>
 <footer><span>© 2026 Sagnik Das · Master’s thesis, University of Technology Nuremberg</span><span>Every number on this page is generated from the released data.</span></footer>

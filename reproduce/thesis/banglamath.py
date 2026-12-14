@@ -9,24 +9,24 @@ BLINDED = {"Model A": "qwen3-8b", "Model B": "gemma4-12b", "Model C": "tiny-aya-
 CANNOT = "Cannot assess"
 
 
-def judgements():
+def judgments():
     survey = data.table("rq1/banglamath/survey.parquet")
     rows = []
     for record in survey.itertuples():
         for label, choice in json.loads(record.pairwise_json).items():
             rows.append({"reviewer": record.reviewer_id, "sample_id": record.sample_id,
-                         "model": BLINDED[label], "judgement": choice})
+                         "model": BLINDED[label], "judgment": choice})
     return pd.DataFrame(rows)
 
 
 def preference_counts():
-    j = judgements()
-    return j.pivot_table(index=["model", "reviewer"], columns="judgement", values="sample_id",
+    j = judgments()
+    return j.pivot_table(index=["model", "reviewer"], columns="judgment", values="sample_id",
                          aggfunc="count", fill_value=0)
 
 
 def agreement():
-    j = judgements().pivot_table(index=["model", "sample_id"], columns="reviewer", values="judgement", aggfunc="first")
+    j = judgments().pivot_table(index=["model", "sample_id"], columns="reviewer", values="judgment", aggfunc="first")
     rows = []
     for model, g in j.groupby(level="model"):
         assessable = g[(g.reviewer1 != CANNOT) & (g.reviewer2 != CANNOT)]

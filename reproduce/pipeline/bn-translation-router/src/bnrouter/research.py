@@ -14,7 +14,7 @@ from sklearn.metrics import brier_score_loss
 from .classifier_sweep import FEATURES, MODELS, wide
 from .config import REPO_ROOT
 from .research_features import GROUPS, body, pair_features
-from .text import normalise
+from .text import normalize
 
 RUN = REPO_ROOT / "runs/rq2_rq3"
 OWN = ["conf_d", "conf_m", "own_gap", "own_margin_d", "own_margin_m", "own_entropy_d",
@@ -116,7 +116,7 @@ def add_structure(W: pd.DataFrame, items: pd.DataFrame, out: Path, version: str)
         features = pd.DataFrame(rows)
         features.to_csv(cache, index=False)
         stamp.write_text(json.dumps({"input_sha256": identity, "code_sha256": digest(Path(__file__).with_name("research_features.py"))}, indent=2))
-    source_hash = items.set_index("item_key").direct_prompt.map(lambda x: hashlib.sha256(normalise(body(x)).encode()).hexdigest())
+    source_hash = items.set_index("item_key").direct_prompt.map(lambda x: hashlib.sha256(normalize(body(x)).encode()).hexdigest())
     result = W.merge(features, on="item_key", validate="many_to_one")
     result["source_sha256"] = result.item_key.map(source_hash)
     return result

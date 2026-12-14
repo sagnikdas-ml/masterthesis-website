@@ -94,7 +94,7 @@ LANGUAGE_RULES = [
     ("Grammar & word formation",
      r"সমাস|কারক|বিভক্তি|প্রত্যয়|প্রত্যয়|উপসর্গ|পদ প্রকরণ|ব্যাকরণ|ব্যাকরন|ক্রিয়া|ক্রিয়া|বিশেষ্য|বিশেষণ|সর্বনাম|অব্যয়|অব্যয়|বাচ্য"),
 ]
-EXCLUDED_FROM_RANKING = ["Mixed Bengali language", "Unlabelled subject"]
+EXCLUDED_FROM_RANKING = ["Mixed Bengali language", "Unlabeled subject"]
 
 
 def language_family(question, fallback):
@@ -121,13 +121,13 @@ def assign_family(row, benchmark):
         if sub == "Probability":
             return "Probability & statistics", "DS probability"
         return {"Math": "Mathematics", "Physics": "Physics", "Chemistry": "Chemistry", "CS": "Computing",
-                "": "Unlabelled subject"}[domain], "DS domain"
+                "": "Unlabeled subject"}[domain], "DS domain"
     if benchmark == "bnmmlu":
         subject = row["subject_name"]
         if subject == "Bengali Language & Syntax":
             return language_family(question, "Mixed Bengali language")
         if not subject:
-            return "Unlabelled subject", "Missing source subject"
+            return "Unlabeled subject", "Missing source subject"
         return SUBJECT_MAP[subject], "Merged source subject"
     topic, source = row["topic"], row["category"]
     if source in ["Phonetics", "Semantics"]:
@@ -177,8 +177,8 @@ def category_table():
     summary["distinct_items_valid"] = items.drop_duplicates(["benchmark", "sample_id"]).groupby("family").size()
     summary["models"] = per_model.reset_index().groupby("family").size()
     summary["benchmarks"] = items.groupby("family").benchmark.agg(lambda x: ", ".join(BENCHMARKS[b] for b in sorted(set(x))))
-    summary["models_favour_mtbp"] = per_model.delta.gt(0).groupby("family").sum()
-    summary["models_favour_dp"] = per_model.delta.lt(0).groupby("family").sum()
+    summary["models_favor_mtbp"] = per_model.delta.gt(0).groupby("family").sum()
+    summary["models_favor_dp"] = per_model.delta.lt(0).groupby("family").sum()
     summary["eligible"] = ((summary.distinct_items_valid >= 100) & (summary.models >= 3)
                            & ~summary.index.isin(EXCLUDED_FROM_RANKING))
     per_model = per_model.delta.unstack("model")

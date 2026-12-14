@@ -6,7 +6,7 @@ from itertools import combinations
 
 import numpy as np
 
-from .text import bengali_chars, light, normalise, numbers, repeat_ratio
+from .text import bengali_chars, light, normalize, numbers, repeat_ratio
 
 OPTION = re.compile(r"(?m)^\s*\(?([A-D])[.)]\s*")
 INSTRUCTION = re.compile(
@@ -53,20 +53,20 @@ def question_options(text: str) -> tuple[str, dict[str, str]]:
 
 
 def option_similarity(options: dict[str, str]) -> float:
-    values = [normalise(x).casefold() for x in options.values()]
+    values = [normalize(x).casefold() for x in options.values()]
     return max((SequenceMatcher(None, a, b, autojunk=False).ratio()
                 for a, b in combinations(values, 2)), default=0.0)
 
 
 def duplicate(options: dict[str, str]) -> bool:
-    values = [normalise(x).casefold() for x in options.values()]
+    values = [normalize(x).casefold() for x in options.values()]
     return len(values) != len(set(values))
 
 
 def pair_features(source: str, translation: str) -> dict[str, float]:
     source, translation = body(source), body(translation)
     src, en = light(source), light(translation)
-    sw, ew = normalise(src).split(), normalise(en).split()
+    sw, ew = normalize(src).split(), normalize(en).split()
     _, so = question_options(src)
     _, eo = question_options(en)
     sn, tn = numbers(src), numbers(en)

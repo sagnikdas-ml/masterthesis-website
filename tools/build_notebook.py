@@ -65,15 +65,16 @@ display(Markdown(f"Oracle gain over DP ranges from **{rq1_table.available_gain.m
                      f"{rq1.MODELS[m]}–{rq1.BENCHMARKS[b]}" for m, b in
                      rq1_table.loc[~rq1_table.significant, ["model", "benchmark"]].itertuples(index=False))))
 """),
-    md("### Figure 5.1: DP, MTBP and oracle accuracy per benchmark and model"),
+    md("### Figure 5.1: DP accuracy and oracle gain per benchmark and model. Claude Haiku 4.5 was not run on the full BnMMLU."),
     code("figures.oracle_vs_dp(rq1_table);"),
     md("""
 ### Table 5.2: BanglaMATH annotator agreement
 
-BanglaMATH answers are free text and were judged by two annotators in a blinded survey (the Model A/B/C mapping is in
-`thesis/banglamath.py`). The released survey export contains the pairwise DP-vs-MTBP judgements, from which the agreement
-columns of Table 5.2 are recomputed on items both annotators could assess. The per-response correctness labels behind
-the DP / MTBP / oracle accuracies of Table 5.2 are not part of the released data and are not recomputed here.
+BanglaMATH is evaluated on 50 sampled problems per model. Its free-text answers were judged by two annotators in a blinded
+survey (the Model A/B/C mapping is in `thesis/banglamath.py`), and the DP / MTBP / oracle accuracies of Table 5.2 come from
+the two annotators' judgments; these per-item labels are not part of the released experiment data and are not recomputed
+here. The released survey export contains the pairwise DP-vs-MTBP judgments, from which the agreement columns of Table 5.2
+are recomputed on the answers both annotators could assess.
 """),
     code("""
 display(banglamath.agreement().round(3))
@@ -84,19 +85,19 @@ display(banglamath.preference_counts())
 
 Each benchmark item is mapped to one of 25 harmonized categories (rules in `thesis/rq1.py`). The balanced difference
 averages MTBP−DP first per benchmark within a model, then across models. Categories are ranked only with at least 100
-distinct valid items and at least three models; *Mixed Bengali language* and *Unlabelled subject* are not ranked.
+distinct valid items and at least three models; *Mixed Bengali language* and *Unlabeled subject* are not ranked.
 """),
     code("""
 category_summary, category_per_model, category_audit = rq1.category_table()
 display(category_summary[["distinct_items_all_rows", "distinct_items_valid", "benchmarks", "models", "dp", "mt", "delta",
-                          "models_favour_mtbp", "models_favour_dp", "eligible"]].round(2))
+                          "models_favor_mtbp", "models_favor_dp", "eligible"]].round(2))
 eligible = category_summary.eligible
-favour = {m: f"{int((category_per_model.loc[eligible, m] > 0).sum())} of {int(category_per_model.loc[eligible, m].notna().sum())}"
+favor = {m: f"{int((category_per_model.loc[eligible, m] > 0).sum())} of {int(category_per_model.loc[eligible, m].notna().sum())}"
           for m in category_per_model.columns}
 display(Markdown(f"Eligible categories: **{int(eligible.sum())}**; positive balanced difference in "
                  f"**{int((eligible & category_summary.delta.gt(0)).sum())}**, negative in "
                  f"**{int((eligible & category_summary.delta.lt(0)).sum())}**. MTBP better per model: " +
-                 ", ".join(f"{rq1.MODELS[m]} {v}" for m, v in favour.items()) + "."))
+                 ", ".join(f"{rq1.MODELS[m]} {v}" for m, v in favor.items()) + "."))
 display(category_per_model.loc[category_summary.sort_values("delta", ascending=False).index].round(2))
 """),
     code("figures.categories(category_summary, category_per_model);"),
@@ -114,7 +115,7 @@ display(Markdown(f"Exact agreement on meaning preservation: **{meaning_agreement
 """),
     code("figures.artifacts();"),
     md("""
-### Section 5.3.2, Figure 5.5: automatic checks on the test prompts
+### Section 5.3.2, Figure 5.4: automatic checks on the test prompts
 
 A translation is clean when at most 5% of the characters of both the question stem and the options are Bengali script
 (training split). The automatic patterns compare the Bengali source with its translation on the 4,684 test prompts and
@@ -131,24 +132,23 @@ display(patterns.assign(Model=patterns.model.map(rq3.MODELS))
 """),
     code("figures.patterns(patterns);"),
     md("""
-### Section 5.3.2, Figure 5.6: round-trip translation
+### Section 5.3.2, Figure 5.5: round-trip translation
 
 Round trips translate the English MTBP prompt back to Bengali. Usable round trips are generated, have a non-empty stem
-and are predominantly Bengali. Detection uses the chrF similarity of the round trip as a score for any meaning change
-judged by Annotator 1.
+and are predominantly Bengali. Round-trip similarity does not separate faithful from unfaithful translations, as even
+translations judged as changed often come back as preserved (Figure 5.5: round-trip meaning for each forward-translation
+judgment of Annotator 1).
 """),
     code("""
 roundtrip = rq2.roundtrip()
-detection = rq2.roundtrip_detection()
 display(Markdown(f"Round trip: {roundtrip['sample']:,} sampled prompts, {roundtrip['generated']:,} back-translations generated, "
                  f"{roundtrip['not_bengali']:,} not predominantly Bengali, {roundtrip['empty_stems']:,} with empty stems, "
-                 f"**{roundtrip['usable']:,} usable**. On the {detection['n']} reviewed prompts with a round trip "
-                 f"({detection['changed']} judged changed), round-trip similarity gives AUC **{detection['auc']:.2f}**."))
+                 f"**{roundtrip['usable']:,} usable**."))
 display(rq2.roundtrip_meaning())
 """),
     code("figures.roundtrip();"),
     md("""
-### Section 5.3.3, Figure 5.7: controlled translation errors
+### Section 5.3.3, Figure 5.6: controlled translation errors
 
 750 clean training prompts were edited one way at a time; the effect is edited MTBP minus original MTBP on the same
 items (Equation 4.3). Two instruction-language controls complete the Holm family of 18 comparisons. Restoring the
@@ -167,7 +167,7 @@ display(rq2.language_mix().query("benchmark == 'ALL'")[["model", "label", "n", "
 """),
     code("display(rq3.split_table())"),
     md("""
-### Section 5.4.1, Table 5.4 and Figure 5.8: reference routers
+### Section 5.4.1, Table 5.5 and Figure 5.7: reference routers
 
 Captured gain is router gain divided by the oracle's available gain (Equation 4.4). Holm adjustment over the 4 primary
 router comparisons. The saved router files are re-applied to the released features to confirm that they reproduce
@@ -182,7 +182,7 @@ display(routers.assign(Router=routers.method.map(rq3.ROUTERS), Model=routers.mod
 display(rq3.check_saved_routers().round(3))
 """),
     code("figures.routers(routers);"),
-    md("### Figure 5.9 and Table A.6: the selected decision trees and their leaves on validation"),
+    md("### Table A.6: the selected decision trees and their leaves on the validation set (the tree diagrams are supplementary, not a thesis figure)"),
     code("""
 for model in rq3.MODELS:
     summary = rq3.routed_summary(model)
@@ -193,10 +193,10 @@ for model in rq3.MODELS:
                      f"{summary['harms']} harms (net {summary['net']:+d})."))
 """),
     code("figures.trees();"),
-    md("### Section 5.4.2, Table 5.5: results per benchmark"),
+    md("### Section 5.4.2, Table 5.6 and Figure 6.3: results per benchmark (the Qwen3 8B rows are the data of Figure 6.3)"),
     code("display(rq3.per_benchmark().round(2))"),
     md("""
-### Section 5.4.3, Table 5.6 and Table A.7: ablations, controls and prompt-only routers
+### Section 5.4.3, Table 5.7 and Table A.7: ablations, controls and prompt-only routers
 
 Each comparison uses its matched reference. Feature-family and tree-control tables are read from the saved statistics
 of those experiments. Prompt-only routers are reported separately for Bengali-only (BN-only) and Bengali+English
@@ -212,7 +212,7 @@ display(rq3.prompt_only().round(2))
     md("Historical cleaned sample (a different population; validation-selected arm per router):"),
     code("display(rq3.cleaned()[['model', 'method', 'arm', 'n', 'before', 'after', 'gain', 'lo', 'hi', 'rescues', 'harms', 'p_holm']].round(2))"),
     md("""
-## Appendix A.1: cleaned-sample RQ1 results
+## Appendix A.1, Table A.1: comparative benchmark results on cleaned data
 
 F is the full data, C the historical cleaned sample (pipeline-validated translations); the two are different
 populations and must not be mixed.

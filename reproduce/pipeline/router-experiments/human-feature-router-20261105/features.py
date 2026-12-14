@@ -1,6 +1,6 @@
 import re
 from bnrouter.research_features import question_options, LANGUAGE_TASK, BN_NEG, EN_NEG
-from bnrouter.text import normalise, numbers
+from bnrouter.text import normalize, numbers
 
 BLANK = re.compile(r'_{2,}|\.{3,}|…|[□▢]')
 LANG = re.compile(LANGUAGE_TASK.pattern + r'|শব্দ.*অর্থ|এক কথায়|এক কথায়')
@@ -14,19 +14,19 @@ def review_features(source, translation):
     t, to = question_options(translation)
     pairs = [(v, to.get(k, '')) for k, v in so.items()]
     n = max(1, len(pairs))
-    retained = sum(normalise(a) == normalise(b) for a, b in pairs) / n
+    retained = sum(normalize(a) == normalize(b) for a, b in pairs) / n
     ob = sum(bn_fraction(b) for _, b in pairs) / n
     lang = bool(LANG.search(s))
     blanks_s, blanks_t = len(BLANK.findall(s)), len(BLANK.findall(t))
     missing_blank = max(0, blanks_s - blanks_t)
-    option_in_stem = sum(bool(normalise(v)) and normalise(v).casefold() in normalise(t).casefold()
-                         and normalise(v).casefold() not in normalise(s).casefold() for v in to.values())
+    option_in_stem = sum(bool(normalize(v)) and normalize(v).casefold() in normalize(t).casefold()
+                         and normalize(v).casefold() not in normalize(s).casefold() for v in to.values())
     return {
         'h_source_language_task': float(lang),
         'h_stem_bn_fraction': bn_fraction(t),
         'h_options_bn_fraction': ob,
         'h_options_retained_fraction': retained,
-        'h_stem_retained': float(normalise(s) == normalise(t)),
+        'h_stem_retained': float(normalize(s) == normalize(t)),
         'h_stem_option_language_gap': abs(bn_fraction(t) - ob),
         'h_language_task_options_changed': lang * (1-retained),
         'h_language_task_options_bn': lang * ob,

@@ -24,7 +24,7 @@ def light(text: object) -> str:
     return unicodedata.normalize("NFKC", str(text or "")).translate(BN_TO_ASCII)
 
 
-def normalise(text: object) -> str:
+def normalize(text: object) -> str:
     return SPACE_RE.sub(" ", light(text)).strip()
 
 
@@ -67,7 +67,7 @@ def has_placeholder(text: object) -> bool:
 
 
 def repeat_ratio(text: object, n: int = 4) -> float:
-    words = normalise(text).lower().split()
+    words = normalize(text).lower().split()
     grams = [tuple(words[i:i + n]) for i in range(len(words) - n + 1)]
     if len(grams) < 4:
         return 0.0
@@ -77,7 +77,7 @@ def repeat_ratio(text: object, n: int = 4) -> float:
 def sentence_chrf(reference: str, hypothesis: str) -> float:
     from sacrebleu.metrics import CHRF
 
-    ref, hyp = normalise(reference), normalise(hypothesis)
+    ref, hyp = normalize(reference), normalize(hypothesis)
     if not ref or not hyp:
         return 0.0
     return CHRF(char_order=6, word_order=0).sentence_score(hyp, [ref]).score / 100.0

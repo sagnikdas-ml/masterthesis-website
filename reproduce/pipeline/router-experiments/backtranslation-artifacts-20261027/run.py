@@ -8,7 +8,7 @@ sys.path.insert(0,str(ROOT/'bn-translation-router/src'))
 sys.path.insert(0,str(ROOT/'router-experiments/artifact-informed-20261027'))
 from bnrouter.backtranslate import RoundTripTranslator
 from bnrouter.research_features import body,question_options
-from bnrouter.text import normalise
+from bnrouter.text import normalize
 from bnrouter.signals import backtranslation_signals
 from bnrouter.research import bootstrap_mean
 from features import artifact_features
@@ -81,7 +81,7 @@ def main():
             key=row['item_key']
             if key not in current.index or key not in previous.index:continue
             if row.get('error') or row.get('truncated') or not row.get('bt_text','').strip():continue
-            if all(normalise(body(previous.loc[key,c]))==normalise(current.loc[key,c]) for c in ['source_bn','en_text']):
+            if all(normalize(body(previous.loc[key,c]))==normalize(current.loc[key,c]) for c in ['source_bn','en_text']):
                 cache[key]={**row,'cache_source':str(folder.relative_to(ROOT))}
     output=OUT/'backtranslation.jsonl'
     done={r['item_key']:r for r in records(output)}
@@ -114,7 +114,7 @@ def main():
             a,_=question_options(r.source_bn);b,_=question_options(bt['bt_text'])
             stem=backtranslation_signals(a,b)
             signals.update({'bt_stem_'+k[3:]:v for k,v in stem.items()})
-            signals['bt_word_recovery_ratio']=len(normalise(b).split())/max(len(normalise(a).split()),1)
+            signals['bt_word_recovery_ratio']=len(normalize(b).split())/max(len(normalize(a).split()),1)
         else:
             signals={k:np.nan for k in ['bt_chrf','bt_num_missing','bt_num_extra','bt_option_missing','bt_bn_residue','bt_stem_chrf','bt_stem_num_missing','bt_stem_num_extra','bt_stem_option_missing','bt_stem_bn_residue','bt_word_recovery_ratio']}
         features.append({'item_key':r.item_key,'bt_unavailable':int(not valid),'bt_truncated':int(bool(bt.get('truncated'))),**signals})

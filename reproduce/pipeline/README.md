@@ -22,7 +22,7 @@ python stage_released_data.py --check
 ```
 
 This writes every released table back to its original path and file format and reports how many are byte-identical to
-the experiment outputs (all except the BanglaMATH survey, whose reviewer IDs are anonymised, and the re-serialised
+the experiment outputs (all except the BanglaMATH survey, whose reviewer IDs are anonymized, and the re-serialized
 back-translation JSONL).
 Any stage below can then be rerun on its own and its output compared with the staged file.
 

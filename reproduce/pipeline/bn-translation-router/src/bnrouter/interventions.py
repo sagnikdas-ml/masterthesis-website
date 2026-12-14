@@ -64,7 +64,7 @@ def prepare(out: Path = OUT, research: Path = RUN, per_stratum: int = 25) -> Non
     print(f"prepared {len(rows)//4} items, {len(rows)} order variants; excluded {len(excluded)}", flush=True)
 
 
-def analyse(out: Path = OUT) -> None:
+def analyze(out: Path = OUT) -> None:
     inp = pd.read_csv(out / "input.csv")
     summaries, factorial, stability, paired = [], [], [], []
     for path in sorted(out.glob("*/logprobs.csv")):
@@ -114,13 +114,13 @@ def analyse(out: Path = OUT) -> None:
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action",choices=["prepare","analyse"])
+    p.add_argument("action",choices=["prepare","analyze"])
     p.add_argument("--out",type=Path,default=OUT)
     p.add_argument("--research",type=Path,default=RUN)
     p.add_argument("--per-stratum",type=int,default=25)
     a=p.parse_args()
     if a.action=="prepare": prepare(a.out,a.research,a.per_stratum)
-    else: analyse(a.out)
+    else: analyze(a.out)
 
 
 if __name__=="__main__": main()

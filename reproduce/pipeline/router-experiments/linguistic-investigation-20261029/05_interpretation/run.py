@@ -121,7 +121,7 @@ Rows show MTBP minus DP in the lowest and highest occupied training-defined bins
 
 ## Uncertainty and significance
 
-Accuracy intervals use 5,000 paired bootstrap replicates, resampling source groups together. The population test has 4,684 items but 4,681 unique sources, so ordinary item-independent McNemar p-values are withheld there. A separately labelled sensitivity analysis selects the lexicographically first item per source, without consulting outcomes, and reports exact McNemar p-values and Holm adjustment across all 56 predefined comparisons. Its p-values refer to that unique-source subset, whereas the accuracy intervals refer to all items. The 750-item sampled test already has unique sources. Confidence intervals are pointwise, not simultaneous. Validation associations/removals are exploratory and are not confirmatory tests.
+Accuracy intervals use 5,000 paired bootstrap replicates, resampling source groups together. The population test has 4,684 items but 4,681 unique sources, so ordinary item-independent McNemar p-values are withheld there. A separately labeled sensitivity analysis selects the lexicographically first item per source, without consulting outcomes, and reports exact McNemar p-values and Holm adjustment across all 56 predefined comparisons. Its p-values refer to that unique-source subset, whereas the accuracy intervals refer to all items. The 750-item sampled test already has unique sources. Confidence intervals are pointwise, not simultaneous. Validation associations/removals are exploratory and are not confirmatory tests.
 
 ## What to tell the professor
 

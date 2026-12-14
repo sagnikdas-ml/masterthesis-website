@@ -47,7 +47,7 @@ def compute():
     results["rq3_prompt_feature_ablation"] = rq3.prompt_feature_ablation()
     results["appendix_cleaned_rq1"] = rq1.benchmark_table("cleaned", with_statistics=False)
     extra = {"rq2_meaning_agreement": meaning_agreement, "rq2_human_composition": composition,
-             "rq2_roundtrip": rq2.roundtrip(), "rq2_roundtrip_detection": rq2.roundtrip_detection(),
+             "rq2_roundtrip": rq2.roundtrip(),
              "rq2_clean_translation_items": rq2.clean_translation_count(),
              "rq3_routed": {m: rq3.routed_summary(m) for m in rq3.MODELS},
              "rq3_agreement_reliability": rq3.agreement_reliability("qwen3-8b"),

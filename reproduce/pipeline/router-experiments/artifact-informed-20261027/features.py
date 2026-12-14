@@ -2,7 +2,7 @@ import re
 from collections import Counter
 import numpy as np
 from bnrouter.research_features import pair_features, question_options, META, MATH
-from bnrouter.text import numbers, normalise
+from bnrouter.text import numbers, normalize
 
 
 def artifact_features(source, translation):
@@ -13,7 +13,7 @@ def artifact_features(source, translation):
     base.update({'a_stem_'+k[2:]:v for k,v in stem.items() if k.startswith('x_')})
     sn,tn=numbers(stem_s),numbers(stem_t)
     sm,tm=Counter(MATH.findall(stem_s)),Counter(MATH.findall(stem_t))
-    sw,tw=normalise(stem_s).split(),normalise(stem_t).split()
+    sw,tw=normalize(stem_s).split(),normalize(stem_t).split()
     base.update({
         'a_number_loss_fraction':sum((sn-tn).values())/max(sum(sn.values()),1),
         'a_number_add_fraction':sum((tn-sn).values())/max(sum(sn.values()),1),

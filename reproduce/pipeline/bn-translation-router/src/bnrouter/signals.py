@@ -3,7 +3,7 @@ from __future__ import annotations
 import pandas as pd
 
 from .text import (
-    MATH_RE, bengali_chars, duplicate_options, has_meta_leak, has_placeholder, normalise, numbers,
+    MATH_RE, bengali_chars, duplicate_options, has_meta_leak, has_placeholder, normalize, numbers,
     option_labels, repeat_ratio, sentence_chrf,
 )
 
@@ -18,7 +18,7 @@ BACKTRANSLATION_FEATURES = ["bt_chrf", "bt_num_missing", "bt_num_extra", "bt_opt
 def source_signals(source_bn: str) -> dict:
     return {
         "src_chars": len(source_bn),
-        "src_words": len(normalise(source_bn).split()),
+        "src_words": len(normalize(source_bn).split()),
         "src_numbers": sum(numbers(source_bn).values()),
         "src_options": len(option_labels(source_bn)),
         "src_math_symbols": len(MATH_RE.findall(source_bn)),
@@ -28,10 +28,10 @@ def source_signals(source_bn: str) -> dict:
 def translation_signals(source_bn: str, en_text: str) -> dict:
     src_nums, en_nums = numbers(source_bn), numbers(en_text)
     src_len = max(len(source_bn), 1)
-    src_words = max(len(normalise(source_bn).split()), 1)
+    src_words = max(len(normalize(source_bn).split()), 1)
     return {
         "len_ratio_chars": len(en_text) / src_len,
-        "len_ratio_words": len(normalise(en_text).split()) / src_words,
+        "len_ratio_words": len(normalize(en_text).split()) / src_words,
         "num_missing": sum((src_nums - en_nums).values()),
         "num_extra": sum((en_nums - src_nums).values()),
         "option_missing": len(option_labels(source_bn) - option_labels(en_text)),

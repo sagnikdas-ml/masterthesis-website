@@ -172,5 +172,5 @@ def trees():
 
 
 ALL = {"fig5_1_oracle_vs_dp": oracle_vs_dp, "fig5_2_categories": categories, "fig5_3_artifacts": artifacts,
-       "fig5_5_patterns": patterns, "fig5_6_roundtrip": roundtrip, "fig5_7_interventions": interventions,
-       "fig5_8_routers": routers, "fig5_9_trees": trees}
+       "fig5_4_patterns": patterns, "fig5_5_roundtrip": roundtrip, "fig5_6_interventions": interventions,
+       "fig5_7_routers": routers, "router_trees": trees}

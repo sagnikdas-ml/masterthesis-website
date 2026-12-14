@@ -4,7 +4,6 @@ from decimal import Decimal
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import roc_auc_score
 
 from . import data, stats
 
@@ -49,17 +48,17 @@ def human_table():
         ]:
             counts = col(field).value_counts()
             for value in values:
-                rows.append({"item": item, "judgement": value.replace("_", " "), "reviewer": reviewer,
+                rows.append({"item": item, "judgment": value.replace("_", " "), "reviewer": reviewer,
                              "count": int(counts.get(value, 0))})
         tags = col("artifact_types").str.split(";").explode()
         for tag, label in NAMED_TAGS.items():
-            rows.append({"item": "Artifact found", "judgement": label, "reviewer": reviewer, "count": int((tags == tag).sum())})
+            rows.append({"item": "Artifact found", "judgment": label, "reviewer": reviewer, "count": int((tags == tag).sum())})
         other = int((~tags.isin(list(NAMED_TAGS) + ["none"])).sum())
-        rows.append({"item": "Artifact found", "judgement": "Other (tag occurrences)", "reviewer": reviewer, "count": other})
-        rows.append({"item": "Artifact found", "judgement": "None", "reviewer": reviewer, "count": int(col("artifact_types").eq("none").sum())})
-        rows.append({"item": "Harmless paraphrasing", "judgement": "Yes", "reviewer": reviewer,
+        rows.append({"item": "Artifact found", "judgment": "Other (tag occurrences)", "reviewer": reviewer, "count": other})
+        rows.append({"item": "Artifact found", "judgment": "None", "reviewer": reviewer, "count": int(col("artifact_types").eq("none").sum())})
+        rows.append({"item": "Harmless paraphrasing", "judgment": "Yes", "reviewer": reviewer,
                      "count": int(col("harmless_paraphrase").eq("yes").sum())})
-    table = pd.DataFrame(rows).pivot_table(index=["item", "judgement"], columns="reviewer", values="count", sort=False)
+    table = pd.DataFrame(rows).pivot_table(index=["item", "judgment"], columns="reviewer", values="count", sort=False)
     table.columns = ["Reviewer 1", "Reviewer 2"]
     meaning_agreement = 100 * (reviews.reviewer1_meaning_preservation == reviews.reviewer2_meaning_preservation).mean()
     composition = reviews.benchmark.value_counts().to_dict()
@@ -216,13 +215,6 @@ def roundtrip_meaning():
     table = pd.crosstab(reviews.reviewer1_meaning_preservation, reviews.reviewer1_backtranslation_meaning)
     return table.reindex(index=order, columns=[c for c in order + sorted(set(table.columns) - set(order)) if c in table.columns])
 
-
-def roundtrip_detection():
-    reviews = data.table("rq2/human/reviews.parquet", ["item_key", "reviewer1_meaning_preservation"])
-    features = data.table("rq2/roundtrip/features.parquet", ["item_key", "bt_chrf", "bt_unavailable"])
-    frame = reviews.merge(features[pd.to_numeric(features.bt_unavailable).eq(0)], on="item_key")
-    changed = frame.reviewer1_meaning_preservation.ne("preserved")
-    return {"n": len(frame), "changed": int(changed.sum()), "auc": float(roc_auc_score(changed, pd.to_numeric(frame.bt_chrf)))}
 
 
 def _body(text):

@@ -136,9 +136,9 @@ def build_sample():
         pool = frame[frame.benchmark.eq(benchmark)]
         parts.append(pool.sample(min(n, len(pool)), random_state=SEED).assign(benchmark_pool=len(pool)))
     sample = pd.concat(parts, ignore_index=True)
-    labelled = pd.concat([g.sample(min(LABEL_QUOTA[b], len(g)), random_state=SEED)
+    labeled = pd.concat([g.sample(min(LABEL_QUOTA[b], len(g)), random_state=SEED)
                           for b, g in sample.groupby('benchmark')])
-    sample['label_set'] = sample.item_key.isin(labelled.item_key)
+    sample['label_set'] = sample.item_key.isin(labeled.item_key)
     cols = ['item_key', 'benchmark', 'gold', 'direct_prompt', 'mt_prompt', 'stem_bn_share', 'option_bn_share',
             'label_set']
     sample = sample[cols]

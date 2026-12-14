@@ -83,7 +83,7 @@ class Bundle:
         (self.target / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def anonymise_survey(frame):
+def anonymize_survey(frame):
     ids = {"df98383c88ed60e1": "reviewer1", "5b514e8748ad4e36": "reviewer2"}
     hashed = frame.reviewer_id.map(lambda name: hashlib.sha256(name.encode()).hexdigest()[:16])
     if set(hashed) - set(ids):
@@ -120,7 +120,7 @@ def rq1(b):
     b.table("rq1/banglamath/sample.parquet", [math / "data/banglamath_sarvam_validated_sample_50.csv"])
     for model, stem in TRIAL_FILES.items():
         b.table(f"rq1/banglamath/{model}.parquet", [math / f"runs/{stem}_results.csv"])
-    b.table("rq1/banglamath/survey.parquet", [math / "user-reviewed-results/responses.csv"], anonymise_survey)
+    b.table("rq1/banglamath/survey.parquet", [math / "user-reviewed-results/responses.csv"], anonymize_survey)
 
 
 def rq2(b):

@@ -7,6 +7,9 @@ from . import data
 
 BLINDED = {"Model A": "qwen3-8b", "Model B": "gemma4-12b", "Model C": "tiny-aya-fire"}
 CANNOT = "Cannot assess"
+TIE = "Tie / equally good"
+DP_BETTER = "Direct Bengali input is better"
+MT_BETTER = "English MT input is better"
 
 
 def judgments():
@@ -35,6 +38,16 @@ def agreement():
                      "cohen_kappa": cohen_kappa_score(assessable.reviewer1, assessable.reviewer2)})
     return pd.DataFrame(rows).set_index("model").loc[["gemma4-12b", "qwen3-8b", "tiny-aya-fire"]].reset_index()
 
+
+
+def accuracy():
+    j = judgments()
+    j = j.assign(dp=j.judgment.isin([DP_BETTER, TIE]), mtbp=j.judgment.isin([MT_BETTER, TIE]), oracle=j.judgment.ne(CANNOT))
+    per_reviewer = 100 * j.groupby(["model", "reviewer"])[["dp", "mtbp", "oracle"]].mean()
+    table = per_reviewer.groupby("model").mean()
+    table["oracle_gain"] = table.oracle - table.dp
+    table = table.join(agreement().set_index("model")[["assessable_overlap", "cohen_kappa"]])
+    return table.loc[["gemma4-12b", "qwen3-8b", "tiny-aya-fire"]].reset_index()
 
 def responses():
     sample = data.table("rq1/banglamath/sample.parquet")

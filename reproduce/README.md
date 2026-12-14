@@ -4,7 +4,7 @@
 University of Technology Nuremberg, 2026.
 
 This package recomputes the tables, figures and statistics of Chapter 5 and Appendix A from the released experiment
-outputs, apart from the BanglaMATH accuracies (see below). It runs on a CPU in about a minute and does not call any language model.
+outputs, including the BanglaMATH accuracies (see below). It runs on a CPU in about a minute and does not call any language model.
 
 ## Quick start
 
@@ -31,7 +31,7 @@ Set `THESIS_DATA=/path/to/data` to use a data folder elsewhere.
 | `thesis/data.py` | Data access and checksum verification |
 | `thesis/stats.py` | Paired source-cluster bootstrap, exact McNemar test, Holm adjustment |
 | `thesis/rq1.py` | Tables 5.1 and A.4, harmonized categories (Table 4.2, Figure 5.2, Table A.5), cleaned sample (Table A.1) |
-| `thesis/banglamath.py` | BanglaMATH survey judgments and annotator agreement (Table 5.2) |
+| `thesis/banglamath.py` | BanglaMATH survey judgments, accuracies and annotator agreement (Table 5.2) |
 | `thesis/rq2.py` | Human evaluation (Table 5.3, Figure 5.3), clean translations and automatic checks (Figure 5.4), round trip (Figure 5.5), controlled errors (Figure 5.6), language mix, complexity associations |
 | `thesis/rq3.py` | Split (Table 4.3), reference routers (Table 5.5, Figure 5.7), per benchmark (Table 5.6, Figure 6.3), tree leaves (Table A.6), ablations (Tables 5.7, A.7), prompt-only, cleaned sample, controls |
 | `thesis/figures.py` | Figures 5.1–5.7 and the supplementary decision-tree diagram |
@@ -51,4 +51,5 @@ Set `THESIS_DATA=/path/to/data` to use a data folder elsewhere.
 
 - BanglaMATH DP / MTBP / oracle accuracies (Table 5.2): 50 problems were sampled per model; the accuracies are derived
   from the released annotator judgments (better or tied = correct; oracle = assessable share), averaged over two
-  annotators. The released survey also supports the agreement columns of Table 5.2.
+  annotators, and recomputed by `banglamath.accuracy()`. A tie counts as correct and cannot assess as incorrect for both
+  strategies, so these accuracies are only approximate and not directly comparable with the other benchmarks.

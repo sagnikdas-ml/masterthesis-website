@@ -210,8 +210,8 @@ def hero(checked, failures):
 <p class="eyebrow"><span class="logo">বা→En</span> Master’s thesis · University of Technology Nuremberg · 2026</p>
 <h1>{words}</h1>
 <p class="lead">{esc(TITLE)}: <b>4</b> LLMs, <b>5</b> Bengali benchmarks, <b>{int(t.n.sum()):,}</b> paired DP / MTBP evaluations,
-and an open package that recomputes all reproducible results from the released experiment data (BanglaMATH accuracies come from
-annotator judgments and are the exception).</p>
+and an open package that recomputes all reported results from the released experiment data (BanglaMATH accuracies are derived from
+the released annotator judgments).</p>
 <div class="cta"><a class="btn primary" href="#reproduce">Reproduce the results</a><a class="btn ghost" href="#notebook">Open the notebook ↓</a></div>
 <p class="proof"><span class="dot {"ok" if not failures else "no"}"></span><b>{checked - len(failures)}/{checked}</b> automated verification checks passed
 · <code>verify.py</code> on the released data</p>
@@ -262,9 +262,11 @@ def rq1_section():
                                                      "color": "var(--mt)" if r.delta > 0 else "var(--dp)",
                                                      "tip": f"{r.family}: balanced {signed(r.delta)} pp ({tip})"}]})
     favor = {m: (int((per_model.loc[c.family, m] > 0).sum()), int(per_model.loc[c.family, m].notna().sum())) for m in MODELS}
-    a = table("banglamath_agreement")
-    agreement = pd.DataFrame({"Model": a.model.map(MODELS), "Assessable n": a.assessable_overlap,
-                              "Exact agreement %": a.exact_agreement.round(2), "Cohen’s κ": a.cohen_kappa.round(3)})
+    a = table("banglamath_accuracy")
+    banglamath = pd.DataFrame({"Model": a.model.map(MODELS), "DP": a.dp.map("{:.0f}".format), "MTBP": a.mtbp.map("{:.0f}".format),
+                               "Oracle": a.oracle.map("{:.0f}".format), "Oracle gain": a.oracle_gain.map(lambda v: signed(v, 0)),
+                               "Assessable n": a.assessable_overlap, "Cohen’s κ": a.cohen_kappa.map("{:.3f}".format)})
+    improves = "all three" if a.mtbp.gt(a.dp).all() else f"{int(a.mtbp.gt(a.dp).sum())} of {len(a)}"
     cl = pd.concat([t.assign(sample="F"), table("appendix_cleaned_rq1").assign(sample="C")])
     cl["order"] = cl.model.map(list(MODELS).index) * 10 + cl.benchmark.map(list(BENCHMARKS).index)
     cl = cl.sort_values(["order", "sample"], ascending=[True, False])
@@ -296,15 +298,18 @@ Questions about the Bengali language itself trail.</p>
 <p class="caption">Hover a category for the per-model differences (Table A.5).</p></div>
 {source("rq1.category_table()", ["rq1/full/*.parquet"])}
 <h3 class="minor">BanglaMATH and the cleaned sample</h3>
-<p class="body">BanglaMATH is evaluated on 50 problems per model, sampled with a fixed seed from items whose translation contains no Bengali
-characters; generation used at most 512 new tokens and an instruction to answer in Bengali. Its answers are free text, and the BanglaMATH
-accuracies of Table 5.2 come from the judgments of the two annotators, who verified the answers themselves because the benchmark’s reference
-answers were often wrong. The accuracy of a strategy is the share of judgments in which its answer was better or tied, and the oracle is the
-share of judgments that are not “cannot assess”, both averaged over the two annotators. The accuracies are derived from the released annotator
-judgments (better or tied = correct; oracle = assessable share), averaged over two annotators. The released survey also reproduces the
-annotator agreement of Table 5.2.</p>
-{render(agreement)}
-<p class="caption">Table 5.2 (agreement columns) · Annotator agreement on the answers both annotators could assess, 50 sampled problems per model.</p>
+<p class="body">BanglaMATH is evaluated separately, as its problems require a free-text answer. 50 problems are sampled with a fixed seed from
+those whose translation by Sarvam Translate contains no Bengali characters, which may favor problems that are easier to translate. The models
+generate at most 512 new tokens and are instructed to answer in Bengali under both strategies. As some reference answers of the benchmark were
+found to be wrong during the review, the two annotators verified the answers themselves and judged per model which strategy gives the better
+answer, with the further options tie and cannot assess. The accuracies are derived from the released annotator judgments (better or tied =
+correct; oracle = assessable share), averaged over two annotators; a tie counts as correct and cannot assess as incorrect for both strategies,
+so these accuracies are only approximate. MTBP improves over DP for {improves} open-weight models. As the BanglaMATH accuracies and the oracle
+are derived from comparative judgments, they are not directly comparable with those of the other benchmarks.</p>
+{render(banglamath)}
+<p class="caption">Table 5.2 · BanglaMATH accuracy (%) derived from the judgments of the annotators (Section 4.7) and oracle gain (pp) on 50
+sampled problems per model, averaged over both annotators, with annotator agreement on the answers both annotators could assess.</p>
+{source("banglamath.accuracy()", ["rq1/banglamath/survey.parquet"])}
 {details("Table A.1 · DP, MTBP and oracle accuracy on the full data (F) and the cleaned sample (C) of the four multiple-choice benchmarks. Claude Haiku 4.5 was evaluated on its own cleaned sample, and not on the full BnMMLU.", render(cleaned))}
 </section>"""
 
@@ -538,7 +543,7 @@ model inference, and checks them against the values printed in the thesis.</p>
 <li>Item-level DP and MTBP outputs for every model–benchmark run, the human reviews, round trips, controlled edits and router features.</li>
 <li>The fitted reference routers; the package re-applies them and confirms the stored test routes.</li>
 <li><code>pipeline/</code>: the translation, inference, scoring and router-training scripts used on the GPU cluster.</li>
-<li>BanglaMATH DP / MTBP / oracle accuracies (Table 5.2): 50 problems were sampled per model; the accuracies are derived from the released annotator judgments (better or tied = correct; oracle = assessable share), averaged over two annotators.</li></ul></div>
+<li>BanglaMATH DP / MTBP / oracle accuracies (Table 5.2): 50 problems were sampled per model; the accuracies are derived from the released annotator judgments (better or tied = correct; oracle = assessable share), averaged over two annotators, and recomputed by <code>banglamath.accuracy()</code>.</li></ul></div>
 <div class="panel"><div class="panel-head"><span>Not recomputable from the released data</span></div><ul>
 <li>New model outputs: generation needs a GPU (or the Sarvam and Anthropic APIs) and is not bit-identical across hardware.</li>
 <li>All router test results are exploratory because the test split was inspected in earlier work.</li></ul></div>

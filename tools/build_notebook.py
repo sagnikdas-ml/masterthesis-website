@@ -68,19 +68,22 @@ display(Markdown(f"Oracle gain over DP ranges from **{rq1_table.available_gain.m
     md("### Figure 5.1: DP accuracy and oracle gain per benchmark and model. Claude Haiku 4.5 was not run on the full BnMMLU."),
     code("figures.oracle_vs_dp(rq1_table);"),
     md("""
-### Table 5.2: BanglaMATH annotator agreement
+### Table 5.2: BanglaMATH accuracy and annotator agreement
 
 BanglaMATH is evaluated on 50 sampled problems per model. Its free-text answers were judged by two annotators in a blinded
 survey (the Model A/B/C mapping is in `thesis/banglamath.py`). The DP / MTBP / oracle accuracies of Table 5.2 are derived
-from the released annotator judgments (better or tied = correct; oracle = assessable share), averaged over two annotators.
+from the released annotator judgments (better or tied = correct; oracle = assessable share), averaged over two annotators,
+and recomputed below. A tie counts as correct and cannot assess as incorrect for both strategies, so these accuracies are
+only approximate and not directly comparable with the other benchmarks.
 The accuracy of a strategy is the share of judgments in which its answer was better or tied, and the oracle is the
 share of judgments that are not "cannot assess", both averaged over the two annotators, who verified the answers themselves
-because the benchmark's reference answers were often wrong. The 50 problems were sampled with a fixed seed from items whose
+because some reference answers of the benchmark were found to be wrong during the review. The 50 problems were sampled with a fixed seed from items whose
 translation contains no Bengali characters, and generation used at most 512 new tokens with an instruction to answer in
 Bengali. The released survey export contains the pairwise DP-vs-MTBP judgments, from which the agreement columns of Table 5.2
 are recomputed on the answers both annotators could assess.
 """),
     code("""
+display(banglamath.accuracy().round(3))
 display(banglamath.agreement().round(3))
 display(banglamath.preference_counts())
 """),

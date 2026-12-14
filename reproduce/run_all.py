@@ -20,6 +20,7 @@ def compute():
     results["rq1_categories_per_model"] = per_model.reset_index()
     results["rq1_category_audit"] = audit
     results["banglamath_agreement"] = banglamath.agreement()
+    results["banglamath_accuracy"] = banglamath.accuracy()
     results["banglamath_preferences"] = banglamath.preference_counts().reset_index()
     human, meaning_agreement, composition = rq2.human_table()
     results["rq2_human"] = human.reset_index()

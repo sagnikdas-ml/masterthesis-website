@@ -369,7 +369,7 @@ def rq2_section():
 can carry several. These tags differ from the omission severity of Table 5.3.</p></div>
 <div class="panel"><div class="panel-head"><span>Forward versus round-trip meaning (Annotator 1)</span></div>
 <table class="matrix">{grid}</table>
-<p class="caption">Figure 5.5 · Round-trip meaning (segments) for each forward-translation judgment of Annotator 1 (rows). Round-trip
+<p class="caption">Figure 6.3 (Chapter 6, Discussion) · Round-trip meaning (segments) for each forward-translation judgment of Annotator 1 (rows). Round-trip
 similarity does not separate faithful from unfaithful translations, as even translations judged as changed often come back as preserved.</p></div>
 </div>
 {source("rq2.human_table(), rq2.artifact_types(), rq2.roundtrip_meaning()", ["rq2/human/reviews.parquet"])}
@@ -379,7 +379,7 @@ similarity does not separate faithful from unfaithful translations, as even tran
 options). Changed numbers and changed math symbols coincide with higher MTBP failure rates on DP-correct prompts, clearly for Gemma 4 12B
 ({gemma[("Numbers changed", True)]:.0f}% and {gemma[("Math symbols changed", True)]:.0f}% against {gemma[("Numbers changed", False)]:.0f}%), whereas leftover Bengali
 does not. These are associations, not causal effects. Of {rt['sample']:,} sampled round trips, {rt['generated']:,} were generated and
-{rt['usable']:,} are usable. Round-trip similarity does not separate faithful from unfaithful translations (Figure 5.5).</p>
+{rt['usable']:,} are usable. Round-trip similarity does not separate faithful from unfaithful translations (Figure 6.3).</p>
 <div class="panel"><div class="panel-head"><span>MTBP fails among DP-correct prompts (%), Wilson 95% CI</span>{legend(["MTBP", "DP"], ["pattern present", "pattern absent"])}</div>
 {dot_chart(prow, 0, 60, signs=False)}
 <p class="caption">Three of the patterns of Figure 5.4 (share of DP-correct prompts on which MTBP fails), with and without the pattern.</p></div>
@@ -391,8 +391,8 @@ same prompts. Only content deletion shows a clear harm that grows with the amoun
 <div class="legend"><span><i style="background:var(--gemma)"></i>Gemma 4 12B</span><span><i style="background:var(--qwen)"></i>Qwen3 8B</span></div></div>
 {dot_chart(irows, 2 * (min(pt["lo"] for row in irows for pt in row["points"]) // 2), 2 * (max(pt["hi"] for row in irows for pt in row["points"]) // 2 + 1))}</div>
 {source("rq2.interventions(), rq2.language_mix()", ["rq2/interventions/*.parquet", "rq2/language_mix/*.parquet"])}
-{details("Figure 5.6 data · all edits, plus restoring the Bengali stem or options", render(iview) + render(lm_view))}
-{thesis_figure("fig5_6_interventions", "Figure 5.6", "Controlled translation errors. The left panel shows accuracy with the original and the edited translation, the middle panel the paired effect with 95% CI (filled if Holm-adjusted p < 0.05), and the right panel the harmed and rescued questions.")}
+{details("Figure 5.5 data · all edits, plus restoring the Bengali stem or options", render(iview) + render(lm_view))}
+{thesis_figure("fig5_5_interventions", "Figure 5.5", "Controlled translation errors. The left panel shows accuracy with the original and the edited translation, the middle panel the paired effect with 95% CI (filled if Holm-adjusted p < 0.05), and the right panel the harmed and rescued questions.")}
 </section>"""
 
 
@@ -437,6 +437,8 @@ def rq3_section():
                          "Holm p": p(x.p_holm)})
     values = [v for _, d in groups for v in d.values()]
     pb = table("rq3_per_benchmark")
+    task = pd.concat([pb.assign(gain=pb.tree - pb.dp), pb.assign(gain=pb.forest - pb.dp)], ignore_index=True)
+    best = task.loc[task.gain.idxmax()]
     panes = []
     for model in rq3.MODELS:
         part = pb[pb.model.eq(model)]
@@ -473,10 +475,12 @@ def rq3_section():
                         - 100 * (g.correct - g.dp_ok).mean()) for _, g in predictions.groupby(["method", "model"]))
     return f"""<section class="band" id="rq3">
 <p class="kicker">RQ3 · Section 5.4</p>
-<h2>A router with two questions captures up to {r.captured.max():.0f}% of the available oracle gain</h2>
+<h2>Interpretable routers improve over DP by {r.gain.min():.2f} to {r.gain.max():.2f} pp and capture up to {r.captured.max():.0f}% of the oracle gain</h2>
 <p class="sub">{esc(RQ["rq3"])}</p>
-<p class="body">Both reference routers improve over DP for both models on the {int(r.n.iloc[0]):,} test prompts per model. All router test
-results are exploratory, because the test split was inspected in earlier work.</p>
+<p class="body">Interpretable decision-tree and random-forest routers improve accuracy over direct prompting by {r.gain.min():.2f} to
+{r.gain.max():.2f} pp overall on the {int(r.n.iloc[0]):,} test prompts per model, and by up to {best.gain:.2f} pp for a specific task
+({esc(BENCHMARKS[best.benchmark])}, {esc(MODELS[best.model])}, {best.n:,} test prompts). They capture up to {r.captured.max():.0f}% of the
+oracle gain. All router test results are exploratory, because the test split was inspected in earlier work.</p>
 <p class="body"><b>Decision tree.</b> The candidate features are {len(tree_cfg["features"])}: four confidences (DP and MTBP, for the target and the
 helper model), three agreements, and the length of the Bengali prompt. The fitted rules use only confidence and agreement.
 <b>Random forest.</b> {len(forest_cfg["features"])} model signals, {forest_cfg["model"].n_estimators} trees, at least
@@ -489,9 +493,9 @@ while the share of test prompts on which routing changes the outcome (routed to 
 {chips([(f"{MODELS[m]} · {ROUTERS[k]}", signed(r[(r.model == m) & (r.method == k)].gain.iloc[0]) + " pp", "up") for m in rq3.MODELS for k in ROUTERS])}
 <div class="panel"><div class="panel-head"><span>Test accuracy (%)</span>{legend(["DP", "Decision tree", "Random forest", "Oracle"])}</div>
 {bar_chart(groups, ["DP", "Decision tree", "Random forest", "Oracle"], int(min(values) // 5 * 5) - 5, int(max(values) // 5 * 5) + 5, height=240)}
-<p class="caption">Figure 5.7 · DP, decision-tree router, random-forest router and oracle accuracy on the {int(r.n.iloc[0]):,} test prompts per model.</p></div>
+<p class="caption">Figure 5.6 · DP, decision-tree router, random-forest router and oracle accuracy on the {int(r.n.iloc[0]):,} test prompts per model.</p></div>
 {source("rq3.reference_routers(), rq3.check_saved_routers()", ["rq3/reference_predictions.parquet", "rq3/models/*.joblib"])}
-{details("Table 5.5 · Reference routers on the test set. DP / MTBP / oracle accuracy is " + " and ".join(
+{details("Table 6.2 (Chapter 6, Discussion) · Reference routers on the test set. DP / MTBP / oracle accuracy is " + " and ".join(
     f"{g.before.iloc[0]:.2f} / {g.mtbp.iloc[0]:.2f} / {g.oracle.iloc[0]:.2f}% for {MODELS[m]}" for m, g in ((m, r[r.model.eq(m)]) for m in rq3.MODELS))
     + ". Captured and To MTBP as in Equation 4.4. Outcome changed is the share of prompts routed to MTBP on which exactly one of DP and MTBP is correct, i.e., on which the routing decision changes the result.", render(pd.DataFrame(rows)))}
 <div class="grid2">{trees}</div>
@@ -500,7 +504,7 @@ while the share of test prompts on which routing changes the outcome (routed to 
 <h3 class="minor">Results per benchmark</h3>
 <div class="panel"><div class="panel-head"><span>Test accuracy per benchmark (%)</span>{legend(["DP", "Decision tree", "Random forest", "Oracle"])}</div>
 {tabs("rq3b", panes)}
-<p class="caption">Table 5.6 · Test accuracy (%) of the reference routers per benchmark. The Qwen3 8B tab shows the data of Figure 6.3
+<p class="caption">Table 6.3 (Chapter 6, Discussion) · Test accuracy (%) of the reference routers per benchmark. The Qwen3 8B tab shows the data of Figure 5.7
 (DP, router and oracle accuracy per benchmark on the test set for Qwen3 8B); each group is labeled by its benchmark.
 BenNumEval enters routing only through its {cq_items:,} two-option comparison (CQ) questions. Their answer probabilities are still read over
 the letters A–D, and excluding the {cq_test} BenNumEval test prompts changes the router gains by at most {cq_change:.2f} pp.</p></div>
@@ -512,7 +516,7 @@ changed test accuracy by {signed(cuts.gain.min())} to {signed(cuts.gain.max())} 
 Bengali+English inputs are reported separately. On the historical cleaned sample the original trees gain
 {" and ".join(f"{signed(x.gain)} pp ({MODELS[x.model]})" for x in cl.itertuples())}; this is a different population, not a cleaning effect.</p>
 {render(ff)}
-<p class="caption">Table 5.7 / A.7 · Change in test accuracy when feature families are added to the reference routers.</p>
+<p class="caption">Table 5.5 / A.7 · Change in test accuracy when feature families are added to the reference routers.</p>
 {details("Prompt-only routers", render(po_view))}
 {details("Switching-cutoff and leaf-size controls", render(tc))}
 {thesis_figure("router_trees", "Selected decision trees", "The selected decision trees as fitted by scikit-learn (values are training disagreements). Not a figure of the thesis; Table A.6 lists their leaves.", "Supplementary")}
@@ -522,7 +526,7 @@ Bengali+English inputs are reported separately. On the historical cleaned sample
 def reproduce_section(checked, failures, sizes, data_count, data_total):
     steps = [("Download the code", "unzip thesis-reproduction.zip\ncd thesis-reproduction"),
              ("Install", "python -m venv .venv && . .venv/bin/activate\npip install -r requirements.txt"),
-             ("Fetch the data", f"python fetch_data.py\n# {data_count} files, {data_total:.0f} MiB, SHA-256 checked"),
+             ("Fetch the data", f"python fetch_data.py\n# {data_count} files, {data_total:.0f} MiB, SHA-256 checked\n# a 403 means the request was blocked; the script now sends a User-Agent"),
              ("Recompute and verify", f"python run_all.py\npython verify.py\n# {checked - len(failures)}/{checked} thesis values reproduced")]
     body = "".join(f'<div class="step"><span class="num">0{i + 1}</span><h3>{esc(a)}</h3><pre><code>{esc(b)}</code></pre></div>'
                    for i, (a, b) in enumerate(steps))

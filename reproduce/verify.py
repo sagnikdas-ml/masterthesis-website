@@ -39,16 +39,16 @@ THESIS = [
     ("Section 5.3.3", "rq2_language_mix", {"model": "qwen3-8b", "variant": "source_options", "benchmark": "ALL"}, {"gain": -4.60}, .006),
     ("Section 5.3.3", "rq2_language_mix", {"model": "gemma4-12b", "variant": "source_stem", "benchmark": "ALL"}, {"gain": 1.00}, .006),
     ("Section 5.3.3", "rq2_language_mix", {"model": "gemma4-12b", "variant": "source_options", "benchmark": "ALL"}, {"gain": .05}, .006),
-    ("Table 5.5", "rq3_reference_routers", {"model": "gemma4-12b", "method": "pareto_tree"}, {"after": 61.53, "gain": .83, "lo": .21, "hi": 1.43, "captured": 13.5, "to_mtbp": 23.0}, .051),
-    ("Table 5.5", "rq3_reference_routers", {"model": "gemma4-12b", "method": "random_forest"}, {"after": 61.76, "gain": 1.07, "lo": .53, "hi": 1.58, "captured": 17.3, "to_mtbp": 4.9}, .051),
-    ("Table 5.5", "rq3_reference_routers", {"model": "qwen3-8b", "method": "pareto_tree"}, {"after": 57.02, "gain": 3.14, "lo": 2.26, "hi": 3.97, "captured": 37.5, "to_mtbp": 41.5}, .051),
-    ("Table 5.5", "rq3_reference_routers", {"model": "qwen3-8b", "method": "random_forest"}, {"after": 57.05, "gain": 3.16, "lo": 2.35, "hi": 3.97, "captured": 37.8, "to_mtbp": 12.7}, .051),
-    ("Table 5.5", "rq3_reference_routers", {"model": "gemma4-12b", "method": "pareto_tree"}, {"before": 60.70, "mtbp": 59.56, "oracle": 66.87}, .006),
-    ("Table 5.5", "rq3_reference_routers", {"model": "qwen3-8b", "method": "pareto_tree"}, {"before": 53.89, "mtbp": 54.16, "oracle": 62.25}, .006),
-    ("Table 5.5", "rq3_reference_routers", {"model": "gemma4-12b", "method": "pareto_tree"}, {"outcome_changed": 4.7}, .051),
-    ("Table 5.5", "rq3_reference_routers", {"model": "gemma4-12b", "method": "random_forest"}, {"outcome_changed": 3.4}, .051),
-    ("Table 5.5", "rq3_reference_routers", {"model": "qwen3-8b", "method": "pareto_tree"}, {"outcome_changed": 9.2}, .051),
-    ("Table 5.5", "rq3_reference_routers", {"model": "qwen3-8b", "method": "random_forest"}, {"outcome_changed": 8.5}, .051),
+    ("Table 6.2", "rq3_reference_routers", {"model": "gemma4-12b", "method": "pareto_tree"}, {"after": 61.53, "gain": .83, "lo": .21, "hi": 1.43, "captured": 13.5, "to_mtbp": 23.0}, .051),
+    ("Table 6.2", "rq3_reference_routers", {"model": "gemma4-12b", "method": "random_forest"}, {"after": 61.76, "gain": 1.07, "lo": .53, "hi": 1.58, "captured": 17.3, "to_mtbp": 4.9}, .051),
+    ("Table 6.2", "rq3_reference_routers", {"model": "qwen3-8b", "method": "pareto_tree"}, {"after": 57.02, "gain": 3.14, "lo": 2.26, "hi": 3.97, "captured": 37.5, "to_mtbp": 41.5}, .051),
+    ("Table 6.2", "rq3_reference_routers", {"model": "qwen3-8b", "method": "random_forest"}, {"after": 57.05, "gain": 3.16, "lo": 2.35, "hi": 3.97, "captured": 37.8, "to_mtbp": 12.7}, .051),
+    ("Table 6.2", "rq3_reference_routers", {"model": "gemma4-12b", "method": "pareto_tree"}, {"before": 60.70, "mtbp": 59.56, "oracle": 66.87}, .006),
+    ("Table 6.2", "rq3_reference_routers", {"model": "qwen3-8b", "method": "pareto_tree"}, {"before": 53.89, "mtbp": 54.16, "oracle": 62.25}, .006),
+    ("Table 6.2", "rq3_reference_routers", {"model": "gemma4-12b", "method": "pareto_tree"}, {"outcome_changed": 4.7}, .051),
+    ("Table 6.2", "rq3_reference_routers", {"model": "gemma4-12b", "method": "random_forest"}, {"outcome_changed": 3.4}, .051),
+    ("Table 6.2", "rq3_reference_routers", {"model": "qwen3-8b", "method": "pareto_tree"}, {"outcome_changed": 9.2}, .051),
+    ("Table 6.2", "rq3_reference_routers", {"model": "qwen3-8b", "method": "random_forest"}, {"outcome_changed": 8.5}, .051),
     ("Table A.6", "rq3_tree_leaves", {"model": "gemma4-12b", "leaf": 2}, {"n": 1359, "dp": 38.34, "mtbp": 35.54}, .006),
     ("Table A.6", "rq3_tree_leaves", {"model": "gemma4-12b", "leaf": 3}, {"n": 1030, "dp": 48.25, "mtbp": 49.61, "rescues": 125, "harms": 111}, .006),
     ("Section 5.4.3", "rq3_prompt_only", {"model": "qwen3-8b", "regime": "bn_only", "method": "random_forest"}, {"gain": .68}, .006),
@@ -166,23 +166,23 @@ THESIS = [
     ('Table A.5', 'rq1_categories', {'family': 'Vocabulary & lexical meaning'}, {'delta': -14.25}, 0.006),
     ('Table A.5', 'rq1_categories_per_model', {'family': 'Grammar & word formation'}, {'gemma4-12b': -12.84, 'qwen3-8b': -18.93, 'tiny-aya-fire': 0.76, 'claude-haiku-4.5': -28.57}, 0.006),
     ('Table A.5', 'rq1_categories', {'family': 'Grammar & word formation'}, {'delta': -14.89}, 0.006),
-    ('Table 5.6', 'rq3_per_benchmark', {'model': 'gemma4-12b', 'benchmark': 'belebele'}, {'n': 180, 'dp': 86.11, 'mtbp': 88.33, 'tree': 86.11, 'forest': 86.67, 'oracle': 92.22}, 0.006),
-    ('Table 5.6', 'rq3_per_benchmark', {'model': 'gemma4-12b', 'benchmark': 'bennumeval'}, {'n': 93, 'dp': 82.8, 'mtbp': 78.49, 'tree': 83.87, 'forest': 82.8, 'oracle': 90.32}, 0.006),
-    ('Table 5.6', 'rq3_per_benchmark', {'model': 'gemma4-12b', 'benchmark': 'bluck'}, {'n': 467, 'dp': 54.18, 'mtbp': 52.68, 'tree': 53.75, 'forest': 54.6, 'oracle': 59.1}, 0.006),
-    ('Table 5.6', 'rq3_per_benchmark', {'model': 'gemma4-12b', 'benchmark': 'bnmmlu'}, {'n': 3944, 'dp': 59.79, 'mtbp': 58.62, 'tree': 60.8, 'forest': 60.98, 'oracle': 66.08}, 0.006),
-    ('Table 5.6', 'rq3_per_benchmark', {'model': 'qwen3-8b', 'benchmark': 'belebele'}, {'n': 180, 'dp': 71.67, 'mtbp': 78.89, 'tree': 81.11, 'forest': 81.11, 'oracle': 85}, 0.006),
-    ('Table 5.6', 'rq3_per_benchmark', {'model': 'qwen3-8b', 'benchmark': 'bennumeval'}, {'n': 93, 'dp': 69.89, 'mtbp': 70.97, 'tree': 81.72, 'forest': 81.72, 'oracle': 87.1}, 0.006),
-    ('Table 5.6', 'rq3_per_benchmark', {'model': 'qwen3-8b', 'benchmark': 'bluck'}, {'n': 467, 'dp': 42.4, 'mtbp': 44.33, 'tree': 45.61, 'forest': 44.54, 'oracle': 50.75}, 0.006),
-    ('Table 5.6', 'rq3_per_benchmark', {'model': 'qwen3-8b', 'benchmark': 'bnmmlu'}, {'n': 3944, 'dp': 54.06, 'mtbp': 53.8, 'tree': 56.69, 'forest': 56.85, 'oracle': 61.99}, 0.006),
+    ('Table 6.3', 'rq3_per_benchmark', {'model': 'gemma4-12b', 'benchmark': 'belebele'}, {'n': 180, 'dp': 86.11, 'mtbp': 88.33, 'tree': 86.11, 'forest': 86.67, 'oracle': 92.22}, 0.006),
+    ('Table 6.3', 'rq3_per_benchmark', {'model': 'gemma4-12b', 'benchmark': 'bennumeval'}, {'n': 93, 'dp': 82.8, 'mtbp': 78.49, 'tree': 83.87, 'forest': 82.8, 'oracle': 90.32}, 0.006),
+    ('Table 6.3', 'rq3_per_benchmark', {'model': 'gemma4-12b', 'benchmark': 'bluck'}, {'n': 467, 'dp': 54.18, 'mtbp': 52.68, 'tree': 53.75, 'forest': 54.6, 'oracle': 59.1}, 0.006),
+    ('Table 6.3', 'rq3_per_benchmark', {'model': 'gemma4-12b', 'benchmark': 'bnmmlu'}, {'n': 3944, 'dp': 59.79, 'mtbp': 58.62, 'tree': 60.8, 'forest': 60.98, 'oracle': 66.08}, 0.006),
+    ('Table 6.3', 'rq3_per_benchmark', {'model': 'qwen3-8b', 'benchmark': 'belebele'}, {'n': 180, 'dp': 71.67, 'mtbp': 78.89, 'tree': 81.11, 'forest': 81.11, 'oracle': 85}, 0.006),
+    ('Table 6.3', 'rq3_per_benchmark', {'model': 'qwen3-8b', 'benchmark': 'bennumeval'}, {'n': 93, 'dp': 69.89, 'mtbp': 70.97, 'tree': 81.72, 'forest': 81.72, 'oracle': 87.1}, 0.006),
+    ('Table 6.3', 'rq3_per_benchmark', {'model': 'qwen3-8b', 'benchmark': 'bluck'}, {'n': 467, 'dp': 42.4, 'mtbp': 44.33, 'tree': 45.61, 'forest': 44.54, 'oracle': 50.75}, 0.006),
+    ('Table 6.3', 'rq3_per_benchmark', {'model': 'qwen3-8b', 'benchmark': 'bnmmlu'}, {'n': 3944, 'dp': 54.06, 'mtbp': 53.8, 'tree': 56.69, 'forest': 56.85, 'oracle': 61.99}, 0.006),
 ]
 
 SUPPLEMENTARY = [
-    ("Earlier draft, Figure 5.5", "rq2_automatic_patterns", {"pattern": "Numbers changed", "model": "gemma4-12b", "present": False}, {"fail_rate": 12}, .5),
-    ("Earlier draft, Figure 5.5", "rq2_automatic_patterns", {"pattern": "Math symbols changed", "model": "gemma4-12b", "present": False}, {"fail_rate": 12}, .5),
-    ("Earlier draft, Figure 5.7", "rq2_interventions", {"model": "gemma4-12b", "variant": "drop_10"}, {"lo": -8.40, "hi": -3.38}, .006),
-    ("Earlier draft, Figure 5.7", "rq2_interventions", {"model": "qwen3-8b", "variant": "drop_10"}, {"lo": -6.78, "hi": -1.63}, .006),
-    ("Earlier draft, Figure 5.7", "rq2_interventions", {"model": "gemma4-12b", "variant": "drop_25"}, {"lo": -13.01, "hi": -6.64}, .006),
-    ("Earlier draft, Figure 5.7", "rq2_interventions", {"model": "qwen3-8b", "variant": "drop_25"}, {"lo": -15.45, "hi": -8.81}, .006),
+    ("Earlier draft; patterns, now Figure 5.4", "rq2_automatic_patterns", {"pattern": "Numbers changed", "model": "gemma4-12b", "present": False}, {"fail_rate": 12}, .5),
+    ("Earlier draft; patterns, now Figure 5.4", "rq2_automatic_patterns", {"pattern": "Math symbols changed", "model": "gemma4-12b", "present": False}, {"fail_rate": 12}, .5),
+    ("Earlier draft; controlled errors, now Figure 5.5", "rq2_interventions", {"model": "gemma4-12b", "variant": "drop_10"}, {"lo": -8.40, "hi": -3.38}, .006),
+    ("Earlier draft; controlled errors, now Figure 5.5", "rq2_interventions", {"model": "qwen3-8b", "variant": "drop_10"}, {"lo": -6.78, "hi": -1.63}, .006),
+    ("Earlier draft; controlled errors, now Figure 5.5", "rq2_interventions", {"model": "gemma4-12b", "variant": "drop_25"}, {"lo": -13.01, "hi": -6.64}, .006),
+    ("Earlier draft; controlled errors, now Figure 5.5", "rq2_interventions", {"model": "qwen3-8b", "variant": "drop_25"}, {"lo": -15.45, "hi": -8.81}, .006),
     ("Earlier draft, Section 5.4.3", "rq3_prompt_only", {"model": "gemma4-12b", "regime": "bn_only", "method": "random_forest"}, {"gain": .47, "lo": -.09, "hi": .98}, .006),
     ("Earlier draft, Section 5.4.3", "rq3_prompt_only", {"model": "qwen3-8b", "regime": "bn_only", "method": "random_forest"}, {"lo": .04, "hi": 1.39}, .006),
     ("Earlier draft, Section 5.4.3", "rq3_prompt_only", {"model": "gemma4-12b", "regime": "bn_en", "method": "random_forest"}, {"gain": .26, "lo": -.30, "hi": .81}, .006),
@@ -266,7 +266,7 @@ def check():
         found = families.loc[(change, router)]
         for column, value in [("Gemma gain (pp) [95% CI]", gemma), ("Qwen gain (pp) [95% CI]", qwen)]:
             if found[column] != value:
-                failures.append(("Table 5.7 / A.7", change, router, found[column], value))
+                failures.append(("Table 5.5 / A.7", change, router, found[column], value))
     for name in ["rq3_saved_router_check"]:
         check = pd.read_csv(RESULTS / "tables" / f"{name}.csv").dropna(subset=["matches_stored_routes"])
         checked += 1

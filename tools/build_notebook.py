@@ -139,11 +139,11 @@ display(patterns.assign(Model=patterns.model.map(rq3.MODELS))
 """),
     code("figures.patterns(patterns);"),
     md("""
-### Section 5.3.2, Figure 5.5: round-trip translation
+### Section 5.3.2 and Figure 6.3: round-trip translation (Figure 6.3 is now in Chapter 6, Discussion)
 
 Round trips translate the English MTBP prompt back to Bengali. Usable round trips are generated, have a non-empty stem
 and are predominantly Bengali. Round-trip similarity does not separate faithful from unfaithful translations, as even
-translations judged as changed often come back as preserved (Figure 5.5: round-trip meaning for each forward-translation
+translations judged as changed often come back as preserved (Figure 6.3: round-trip meaning for each forward-translation
 judgment of Annotator 1).
 """),
     code("""
@@ -155,7 +155,7 @@ display(rq2.roundtrip_meaning())
 """),
     code("figures.roundtrip();"),
     md("""
-### Section 5.3.3, Figure 5.6: controlled translation errors
+### Section 5.3.3, Figure 5.5: controlled translation errors
 
 750 clean training prompts were edited one way at a time; the effect is edited MTBP minus original MTBP on the same
 items (Equation 4.3). Two instruction-language controls complete the Holm family of 18 comparisons. Restoring the
@@ -174,7 +174,7 @@ display(rq2.language_mix().query("benchmark == 'ALL'")[["model", "label", "n", "
 """),
     code("display(rq3.split_table())"),
     md("""
-### Section 5.4.1, Table 5.5 and Figure 5.7: reference routers
+### Section 5.4.1, Figure 5.6 and Table 6.2: reference routers (Table 6.2 is now in Chapter 6, Discussion)
 
 Captured gain is router gain divided by the oracle's available gain (Equation 4.4). Outcome changed is the share of test
 prompts routed to MTBP on which exactly one of DP and MTBP is correct. The random forest routes to MTBP only when the DP
@@ -202,10 +202,10 @@ for model in rq3.MODELS:
                      f"{summary['harms']} harms (net {summary['net']:+d})."))
 """),
     code("figures.trees();"),
-    md("### Section 5.4.2, Table 5.6 and Figure 6.3: results per benchmark (the Qwen3 8B rows are the data of Figure 6.3)"),
+    md("### Section 5.4.2, Figure 5.7 and Table 6.3: results per benchmark (the Qwen3 8B rows are the data of Figure 5.7; Table 6.3 is now in Chapter 6, Discussion)"),
     code("display(rq3.per_benchmark().round(2))"),
     md("""
-### Section 5.4.3, Table 5.7 and Table A.7: ablations, controls and prompt-only routers
+### Section 5.4.3, Table 5.5 and Table A.7: ablations, controls and prompt-only routers
 
 Each comparison uses its matched reference. Feature-family and tree-control tables are read from the saved statistics
 of those experiments. Prompt-only routers are reported separately for Bengali-only (BN-only) and Bengali+English

@@ -5,6 +5,7 @@ import urllib.request
 from pathlib import Path
 
 DEFAULT = "https://masterthesis.sagnikdas.com/data/"
+HEADERS = {"User-Agent": "ThesisReproduction/1.0"}
 
 
 def sha256(path):
@@ -18,7 +19,8 @@ def sha256(path):
 def download(url, target):
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_suffix(target.suffix + ".part")
-    with urllib.request.urlopen(url) as response, partial.open("wb") as stream:
+    request = urllib.request.Request(url, headers=HEADERS)
+    with urllib.request.urlopen(request) as response, partial.open("wb") as stream:
         while block := response.read(1 << 20):
             stream.write(block)
     partial.replace(target)

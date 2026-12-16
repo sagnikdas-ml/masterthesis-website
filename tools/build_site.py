@@ -1,3 +1,5 @@
+import base64
+import datetime
 import html
 import json
 import re
@@ -30,6 +32,15 @@ FEATURES = {"conf_d": "DP confidence", "conf_m": "MTBP confidence", "o_agree_mt"
             "o_agree_dp": "Gemma and Qwen agree under DP"}
 CODE_EXCLUDE = {"data", "results", "__pycache__", ".ipynb_checkpoints"}
 TITLE = "Evaluating Machine Translation to English for Bengali NLP with Large Language Models"
+SITE = "https://masterthesis.sagnikdas.com/"
+HOME = "https://sagnikdas.com/"
+AUTHOR = "Sagnik Das"
+PAGE_TITLE = "Bengali → English Machine Translation for LLMs: Direct vs. Translated Prompting and Routing · Sagnik Das"
+DESCRIPTION = ("Master's thesis on Bengali NLP with large language models: when machine translation to English helps, how translation "
+               "errors affect answers, and interpretable routers that choose between direct and translated prompting. "
+               "Code, data and an executed notebook reproduce every result.")
+KEYWORDS = ["Bengali", "Bangla", "machine translation", "large language models", "LLM", "low-resource languages",
+            "multilingual NLP", "translate-test", "prompt routing", "BnMMLU", "Belebele", "BanglaMATH", "reproducibility"]
 RQ = {
     "rq1": "Does translating a low-resource language like Bengali into English during inference improve the accuracy of "
            "the final answer?",
@@ -88,7 +99,7 @@ def source(call, files):
 
 def thesis_figure(name, label, caption, origin="Thesis"):
     return (f'<figure class="paper"><a href="figures/{name}.svg" target="_blank" rel="noopener" title="Open vector figure">'
-            f'<img src="figures/{name}.png" alt="{esc(caption)}" loading="lazy"></a>'
+            f'<img src="figures/{name}.png" alt="{esc(caption)}"></a>'
             f'<figcaption><span class="tag">{esc(origin)} · {esc(label)}</span>{esc(caption)}'
             f'<span class="zoom">Click to open SVG</span></figcaption></figure>')
 
@@ -587,7 +598,7 @@ def cite_section():
 }"""
     return f"""<section class="band" id="cite">
 <div class="grid2 cite">
-<div><p class="kicker">Author</p><h2>Sagnik Das</h2>
+<div><p class="kicker">Author</p><h2><a href="{HOME}" rel="author">Sagnik Das</a></h2>
 <p class="sub">Department of Computer Science and Artificial Intelligence, University of Technology Nuremberg.<br>
 Supervisor: Prof. Michael Roth · Examiners: Prof. Michael Roth and Prof. Josif Grabocka.</p>
 <div class="cta left"><a class="btn primary" href="downloads/thesis-reproduction.zip">Download the code</a><a class="btn ghost" href="#reproduce">How to reproduce</a></div></div>
@@ -606,6 +617,62 @@ def zip_dir(target, source_dir, base, exclude=CODE_EXCLUDE):
                 archive.write(path, f"{base}/{relative.as_posix()}")
 
 
+def structured_data(data_count):
+    person = {"@type": "Person", "name": AUTHOR, "url": HOME}
+    school = {"@type": "CollegeOrUniversity", "name": "University of Technology Nuremberg"}
+    graph = [
+        {"@type": "WebSite", "@id": SITE + "#website", "url": SITE, "name": TITLE, "inLanguage": "en", "author": person},
+        {"@type": "Thesis", "@id": SITE + "#thesis", "name": TITLE, "headline": TITLE, "author": person,
+         "inSupportOf": "Master's degree", "sourceOrganization": school, "datePublished": "2026", "inLanguage": "en",
+         "about": ["Bengali", "Machine translation", "Large language models", "Low-resource languages"],
+         "keywords": ", ".join(KEYWORDS), "description": DESCRIPTION, "url": SITE, "image": SITE + "og-image.png"},
+        {"@type": "Dataset", "@id": SITE + "#dataset", "name": f"Released experiment data for: {TITLE}",
+         "description": ("Item-level direct and machine-translation-based prompting outputs of four LLMs on Bengali benchmarks, "
+                         "human translation reviews, round trips, controlled translation errors and router features, "
+                         f"in {data_count} Parquet files with SHA-256 checksums."),
+         "url": SITE + "#data", "creator": person, "isAccessibleForFree": True, "keywords": KEYWORDS, "inLanguage": ["bn", "en"],
+         "isBasedOn": SITE + "#thesis",
+         "distribution": [{"@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": SITE + "data/manifest.json"}]},
+        {"@type": "SoftwareSourceCode", "@id": SITE + "#code", "name": f"Reproduction package for: {TITLE}",
+         "description": "Python package and executed Jupyter notebook that recompute the thesis results from the released data.",
+         "programmingLanguage": "Python", "author": person, "codeRepository": SITE + "#reproduce",
+         "downloadUrl": SITE + "downloads/thesis-reproduction.zip", "isBasedOn": SITE + "#thesis"},
+    ]
+    return json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False)
+
+
+def write_seo_files(today):
+    figures = sorted(path.name for path in (PUBLIC / "figures").glob("*.png"))
+    images = "".join(f"<image:image><image:loc>{SITE}figures/{name}</image:loc></image:image>" for name in figures)
+    (PUBLIC / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
+        f"<url><loc>{SITE}</loc><lastmod>{today}</lastmod><changefreq>monthly</changefreq><priority>1.0</priority>{images}</url>\n"
+        "</urlset>\n", encoding="utf-8")
+    (PUBLIC / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {SITE}sitemap.xml\n", encoding="utf-8")
+
+
+def notebook_images(body):
+    folder = PUBLIC / "notebook"
+    if folder.exists():
+        shutil.rmtree(folder)
+    folder.mkdir()
+    heading, parts, last, count = "Notebook output", [], 0, 0
+    pattern = re.compile(r'<h[2-6][^>]*>(.*?)</h[2-6]>|<img alt="[^"]*" src="data:image/png;base64,([^"]+)"', re.S)
+    for match in pattern.finditer(body):
+        if match.group(1) is not None:
+            heading = re.sub(r"<[^>]+>", "", match.group(1)).strip() or heading
+            continue
+        count += 1
+        name = f"notebook/figure-{count}.png"
+        (PUBLIC / name).write_bytes(base64.b64decode(match.group(2)))
+        parts.append(body[last:match.start()])
+        parts.append(f'<img alt="{esc(heading)}" src="{name}"')
+        last = match.end()
+    parts.append(body[last:])
+    return "".join(parts)
+
+
 def notebook_html():
     notebook = nbformat.read(REPRODUCE / "experiment_results_fulldata.ipynb", as_version=4)
     exporter = HTMLExporter(template_name="basic")
@@ -615,7 +682,7 @@ def notebook_html():
     body = re.sub(r'<a class="anchor-link"[^>]*>¶</a>', "", body)
     body = re.sub(r' id="[^"]*"', "", body)
     body = re.sub(r"<(/?)h([1-4])", lambda m: f"<{m.group(1)}h{int(m.group(2)) + 2 if int(m.group(2)) < 3 else 5}", body)
-    return body
+    return notebook_images(body)
 
 
 def highlight_css():
@@ -656,7 +723,7 @@ document.querySelectorAll('section[id]').forEach(s=>spy.observe(s));
 """
 
 
-def page(sections):
+def page(sections, data_count):
     nav = "".join(f'<a href="#{a}">{b}</a>' for a, b in [("overview", "Overview"), ("rq1", "RQ1"), ("rq2", "RQ2"), ("rq3", "RQ3"),
                                                           ("reproduce", "Reproduce"), ("notebook", "Notebook"), ("data", "Data"), ("cite", "Cite")])
     return f"""<!DOCTYPE html>
@@ -664,8 +731,30 @@ def page(sections):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{esc(TITLE)} · Sagnik Das</title>
-<meta name="description" content="Code, data and an executed notebook that reproduce every result of the master's thesis on machine-translation-based prompting for Bengali LLMs.">
+<title>{esc(PAGE_TITLE)}</title>
+<meta name="description" content="{esc(DESCRIPTION)}">
+<meta name="keywords" content="{esc(", ".join(KEYWORDS))}">
+<meta name="author" content="{AUTHOR}">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="{SITE}">
+<link rel="author" href="{HOME}">
+<link rel="sitemap" type="application/xml" href="/sitemap.xml">
+<meta name="theme-color" content="#12100e">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{esc(TITLE)}">
+<meta property="og:title" content="{esc(PAGE_TITLE)}">
+<meta property="og:description" content="{esc(DESCRIPTION)}">
+<meta property="og:url" content="{SITE}">
+<meta property="og:image" content="{SITE}og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{esc(TITLE)}">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{esc(PAGE_TITLE)}">
+<meta name="twitter:description" content="{esc(DESCRIPTION)}">
+<meta name="twitter:image" content="{SITE}og-image.png">
+<script type="application/ld+json">{structured_data(data_count)}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Bengali:wght@400;500&display=swap" rel="stylesheet">
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -682,7 +771,7 @@ def page(sections):
 <button id="theme" class="btn small icon" aria-label="Toggle color theme"><svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></div>
 </div></header>
 <main>{sections}</main>
-<footer><span>© 2026 Sagnik Das · Master’s thesis, University of Technology Nuremberg</span><span>Every number on this page is generated from the released data.</span></footer>
+<footer><span>© 2026 <a href="{HOME}" rel="author">Sagnik Das</a> · Master’s thesis, University of Technology Nuremberg · <a href="{HOME}">sagnikdas.com</a></span><span>Every number on this page is generated from the released data.</span></footer>
 <div id="tip" role="tooltip"></div>
 <script>{SCRIPT}</script>
 </body>
@@ -701,7 +790,8 @@ def main():
     sections = (hero(checked, failures) + explorer() + measures() + rq1_section() + rq2_section() + rq3_section()
                 + reproduce_section(checked, failures, sizes, data_count, data_total) + notebook_section(notebook_html())
                 + data_section(data_rows, data_count, data_total) + cite_section())
-    (PUBLIC / "index.html").write_text(page(sections), encoding="utf-8")
+    (PUBLIC / "index.html").write_text(page(sections, data_count), encoding="utf-8")
+    write_seo_files(datetime.date.today().isoformat())
     largest = max(path.stat().st_size for path in PUBLIC.rglob("*") if path.is_file())
     assert largest < 25 * 2**20, largest
     print(f"site written to {PUBLIC}; {checked - len(failures)}/{checked} values verified; largest file {largest / 2**20:.1f} MiB")
